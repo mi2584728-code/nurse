@@ -354,3 +354,79 @@ ul,ol{margin:0;padding:0;list-style:none}
 /* login */
 .login-wrap{max-width:520px;margin:6px auto 20px}
 .login-wrap .option-card{align-items:flex-start}
+
+/* ============================================================
+   v2 — mobile menu, tap targets, chips that wrap, calmer chrome
+   ============================================================ */
+
+/* wrapping filter rows (instead of a cut-off horizontal strip) */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips .chip{flex:0 0 auto}
+
+/* a list row that is a real button */
+button.list-row{width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line-2);cursor:pointer;
+  transition:background .15s var(--ease)}
+button.list-row:last-child{border-bottom:0}
+button.list-row:hover{background:var(--mint-50)}
+button.card{width:100%;text-align:start;cursor:pointer;font:inherit;color:inherit}
+
+/* compact, dismissible demo ribbon */
+.demo-ribbon{position:relative;padding:5px 34px;font-size:11px;line-height:1.5;gap:6px}
+.demo-ribbon .rb-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ribbon-x{position:absolute;inset-inline-end:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;
+  display:grid;place-items:center;border-radius:8px;color:#cdeee9}
+.ribbon-x svg{width:14px;height:14px}
+.ribbon-x:hover{background:rgba(255,255,255,.14)}
+
+/* mobile menu */
+.menu-btn{display:none}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.menu-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:14px;
+  background:var(--card);min-height:58px;text-align:start;color:inherit;transition:border-color .15s,background .15s}
+.menu-item:hover{border-color:var(--teal-500);background:var(--mint-50)}
+.menu-item .ic{width:34px;height:34px;border-radius:11px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700);flex:0 0 auto}
+.menu-item .ic svg{width:18px;height:18px}
+.menu-item b{font-size:12.5px;font-weight:700;display:block;line-height:1.35}
+.menu-item small{font-size:10.5px;color:var(--muted);display:block}
+.menu-item .chev{width:15px;height:15px;color:var(--muted)}
+
+/* notifications */
+.notif{display:block;color:inherit}
+.notif.unread{border-color:var(--mint-100);background:var(--mint-50)}
+.n-dot{width:8px;height:8px;border-radius:50%;background:var(--coral);flex:0 0 auto;display:inline-block}
+.n-dot.read{background:var(--line)}
+
+/* rating stars: a real 46px target */
+[data-t="star-picker"] button{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;transition:background .15s}
+[data-t="star-picker"] button:hover{background:var(--mint-50)}
+
+/* ---------- mobile: reachable menu + comfortable targets ---------- */
+@media(max-width:899px){
+  .topbar .theme-btn,.topbar .role-btn{display:none}
+  .menu-btn{display:grid}
+  .chip{height:40px;padding:0 15px;font-size:13px}
+  .chip-sm{height:34px;padding:0 12px;font-size:12px}
+  .btn-sm{height:40px;padding:0 16px;font-size:13px}
+  .btn-link{display:inline-block;padding:7px 0;font-weight:700}
+  .link-more{display:inline-block;padding:7px 0}
+  .tabs button{padding:13px 2px}
+  .list-row{padding:14px 0}
+  .icon-btn{width:42px;height:42px}
+  .switch{width:52px;height:32px}
+  .switch::after{width:26px;height:26px}
+  .switch[aria-checked="true"]::after,[dir="rtl"] .switch[aria-checked="true"]::after{transform:translateX(-20px)}
+  .tab{min-height:56px}
+  .hero h1{font-size:21px}
+  .hero{padding:20px 16px}
+  .h1{font-size:23px}
+  .section-head{margin:20px 0 10px}
+}
+@media(min-width:900px){
+  .menu-grid{grid-template-columns:repeat(3,1fr)}
+}
+
+/* smoother, quieter surfaces */
+.card{transition:box-shadow .18s var(--ease),border-color .18s var(--ease)}
+.svc:hover,.nurse:hover{box-shadow:var(--shadow)}
+.section-head h2{letter-spacing:-.2px}
+.tab:active{transform:scale(.96)}
