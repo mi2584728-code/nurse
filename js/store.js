@@ -89,7 +89,7 @@ function seedBookings() {
       payment: 'cash', promo: null, notes: '', prescription: null,
       price: quote({ serviceId: 'vitals', nurseId: 'n5', areaId: 'smouha' }),
       status: 'completed', createdAt: daysAgo(5), timeline: [{ k: 'created', at: daysAgo(5) }, { k: 'completed', at: daysAgo(4) }],
-      chat: [], rating: { stars: 4, tags: ['تعامل محترم'], text: '', at: daysAgo(4) }, tip: 0,
+      chat: [], rating: null, tip: 0,
       vitals: { bpSys: 145, bpDia: 92, pulse: 84, temp: 36.6, spo2: 96, glucose: 132, notes: 'الضغط مرتفع شوية' },
       report: 'الضغط ١٤٥/٩٢ — يفضل متابعة مع الطبيب.', dispute: null },
     { id: 'BK-10238', code: '662081', serviceId: 'cannula', nurseId: null, mode: 'scheduled', at: atHour(1, 10),
@@ -174,8 +174,13 @@ export const state = (() => {
   return s;
 })();
 
+const SKEY = 'nurse.session';
+export function session() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
+export function setSession(role, email) { localStorage.setItem(SKEY, JSON.stringify({ role, email, at: new Date().toISOString() })); }
+export function clearSession() { localStorage.removeItem(SKEY); }
+
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
-export function reset() { localStorage.removeItem(KEY); location.hash = '#/'; location.reload(); }
+export function reset() { localStorage.removeItem(KEY); localStorage.removeItem(SKEY); location.hash = '#/'; location.reload(); }
 
 export function log(what, who = 'الإدارة') {
   state.admin.audit.unshift({ at: nowISO(), who, what });

@@ -7,6 +7,7 @@ import * as B from './views_booking.js';
 import * as A from './views_account.js';
 import * as N from './views_nurse.js';
 import * as AD from './views_admin.js';
+import * as LG from './views_login.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -28,7 +29,8 @@ function route() {
   let view = '';
   let nav = '';
 
-  if (!p0) { view = P.home(); nav = 'home'; }
+  if (p0 === 'login') { view = LG.login(state.uiLoginError || ''); nav = ''; }
+  else if (!p0) { view = P.home(); nav = 'home'; }
   else if (p0 === 'services') { view = P.services(null, query); nav = 'services'; }
   else if (p0 === 'service') { view = P.serviceDetail(parts[1]); nav = 'services'; }
   else if (p0 === 'nurses') { view = P.nurses(null, query); nav = 'services'; }
@@ -130,8 +132,13 @@ function shell(navKey, body) {
 }
 
 export function render() {
+  const { parts } = parseHash();
+  const onLogin = (parts[0] || '') === 'login';
+  if (!S.session() && !onLogin) { location.replace('#/login'); return; }
+  if (S.session() && onLogin && !state.uiLoggingOut) { /* يفضل في صفحة الدخول لحد ما يدوس */ }
   const { html, nav } = route();
   app.innerHTML = shell(nav, html);
+  if (onLogin) { const tb = document.querySelector('.tabbar'); if (tb) tb.remove(); }
   document.documentElement.setAttribute('data-theme', state.theme);
   document.body.dataset.role = roleOf();
   const v = document.getElementById('view');
@@ -177,6 +184,38 @@ const ACT = {
     toast('تم تغيير المنطقة إلى ' + (ALL_AREAS.find(a => a.id === el.dataset.id) || {}).ar, 'ok');
     render();
   },
+  roleLogin(el) {
+    const r = LG.LOGIN_ROLES.find(x => x.id === el.dataset.id);
+    if (!r) return;
+    const em = $('[data-t="login-email"]'), pw = $('[data-t="login-password"]');
+    if (em) em.value = r.email;
+    if (pw) pw.value = r.pass;
+    el.setAttribute('aria-busy', 'true');
+    setTimeout(() => {
+      S.setSession(r.id, r.email);
+      state.uiLoginError = '';
+      state.uiLoggingOut = false;
+      S.save();
+      toast('أهلًا بيك — ' + r.ar, 'ok');
+      location.hash = LG.homeFor(r.id);
+      if (location.hash === LG.homeFor(r.id)) render();
+    }, 420);
+  },
+  loginSubmit() {
+    const em = ($('[data-t="login-email"]') || {}).value || '';
+    const pw = ($('[data-t="login-password"]') || {}).value || '';
+    const r = LG.LOGIN_ROLES.find(x => x.email === em.trim().toLowerCase() && x.pass === pw);
+    if (!r) { state.uiLoginError = 'الإيميل أو الباسورد غلط. استخدم أحد الأزرار التجريبية تحت.'; render(); return; }
+    S.setSession(r.id, r.email); state.uiLoginError = ''; S.save();
+    toast('أهلًا بيك — ' + r.ar, 'ok');
+    location.hash = LG.homeFor(r.id);
+  },
+  logout() {
+    S.clearSession(); state.uiLoggingOut = true; S.save();
+    closeSheet(); toast('تم تسجيل الخروج');
+    location.hash = '#/login';
+    if (location.hash === '#/login') render();
+  },
   roleSheet() {
     openSheet({
       title: 'جرّب المنصة من أي دور',
@@ -184,9 +223,13 @@ const ACT = {
         <button class="option-card" data-act="setRole" data-v="patient" data-t="role-patient"><div class="ic" style="width:38px;height:38px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('user')}</div><div class="grow" style="text-align:start"><div class="strong">مريض / أسرة</div><div class="tiny">حجز زيارة وتتبّعها وتقييمها</div></div></button>
         <button class="option-card" data-act="setRole" data-v="nurse" data-t="role-nurse"><div class="ic" style="width:38px;height:38px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('briefcase')}</div><div class="grow" style="text-align:start"><div class="strong">ممرض</div><div class="tiny">الطلبات، الزيارات، الأرباح، المستندات</div></div></button>
         <button class="option-card" data-act="setRole" data-v="admin" data-t="role-admin"><div class="ic" style="width:38px;height:38px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('chart')}</div><div class="grow" style="text-align:start"><div class="strong">إدارة المنصة</div><div class="tiny">الموافقات، الحجوزات، الشكاوى، المدفوعات</div></div></button>
-        <p class="tiny">التنقل بين الأدوار موجود في النسخة التجريبية عشان تشوف المنصة من كل ناحية.</p></div>`
+        <div class="divider"></div>
+        <a class="btn btn-outline btn-block" href="#/login" data-act="gotoLogin" data-t="goto-login">صفحة الدخول والأدوار</a>
+        <button class="btn btn-ghost btn-block mt-1" data-act="logout" data-t="logout">تسجيل الخروج</button>
+        <p class="tiny mt-1">التنقل بين الأدوار موجود في النسخة التجريبية عشان تشوف المنصة من كل ناحية.</p></div>`
     });
   },
+  gotoLogin() { closeSheet(); location.hash = '#/login'; },
   setRole(el) { closeSheet(); location.hash = el.dataset.v === 'nurse' ? '#/nurse' : el.dataset.v === 'admin' ? '#/admin' : '#/'; },
 
   quick(el) {
@@ -386,6 +429,8 @@ const ACT = {
   saveCoverage() { S.save(); toast('تم حفظ مناطق التغطية', 'ok'); },
   uploadDoc(el) { state.nurse.docs[el.dataset.k] = 'uploaded'; S.save(); toast('تم رفع المستند (تجريبي)', 'ok'); rerender(); },
   submitDocs() {
+    const docs = state.nurse.docs;
+    if (!['licence', 'nationalId', 'degree', 'selfie'].every(k => docs[k] === 'uploaded')) return toast('ارفع كل المستندات الأول', 'err');
     state.nurse.approved = false;
     state.admin.approvals.unshift({ id: 'AP-' + (304 + state.admin.approvals.length), name: state.nurse.name, exp: state.nurse.exp, specialties: state.nurse.specialties, areas: state.nurse.areas, at: new Date().toISOString(), status: 'pending', docs: { ...state.nurse.docs }, note: 'طلب توثيق من الممرض.' });
     S.log('طلب توثيق جديد من ' + state.nurse.name, 'الممرض');
@@ -526,6 +571,7 @@ document.addEventListener('submit', (e) => {
   const form = e.target.closest('[data-form]');
   if (!form) return;
   e.preventDefault();
+  if (form.dataset.form === 'login') { ACT.loginSubmit(); return; }
   if (form.dataset.form === 'search') {
     const q = (form.querySelector('input[name="q"]') || {}).value || '';
     go('/services', q ? { q } : {});

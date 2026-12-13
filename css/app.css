@@ -350,3 +350,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .tiny svg,.hint svg,.pin-note svg,.sub svg,.price-line svg,.label svg,.msg svg{width:14px;height:14px;vertical-align:-2px;display:inline-block}
 .stars svg{width:13px;height:13px}
 .icon-btn{position:relative}
+
+/* login */
+.login-wrap{max-width:520px;margin:6px auto 20px}
+.login-wrap .option-card{align-items:flex-start}

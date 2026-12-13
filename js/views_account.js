@@ -49,6 +49,7 @@ export function account() {
       <a class="btn btn-ghost btn-sm" href="#/admin" data-t="go-admin">افتح</a></div>
   </div>
 
+  <a class="btn btn-outline btn-block mb-2" href="#/login" data-act="logout" data-t="logout-account">${icon('logout')} تسجيل الخروج</a>
   <button class="btn btn-outline btn-block" data-act="resetDemo" data-t="reset-demo">${icon('refresh')} إعادة ضبط البيانات التجريبية</button>
   <p class="tiny center mt-2">Nurse — نسخة عرض تجريبية · ${arDigits(new Date().getFullYear())}</p>`;
 }

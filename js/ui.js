@@ -114,7 +114,7 @@ export function toast(msg, kind = '') {
 
 export function openSheet({ title = '', body = '', footer = '', onMount, wide = false, testid = 'sheet' }) {
   const root = document.getElementById('modal-root');
-  root.innerHTML = `<div class="overlay" data-close-sheet><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-t="${testid}">
+  root.innerHTML = `<div class="overlay" data-overlay><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-t="${testid}">
     <div class="sheet-handle"></div>
     <div class="sheet-head"><h3 class="h2">${esc(title)}</h3><button class="icon-btn" data-close-sheet aria-label="إغلاق">${icon('x')}</button></div>
     <div class="sheet-body">${body}</div>${footer ? `<div class="sheet-foot mt-2">${footer}</div>` : ''}
