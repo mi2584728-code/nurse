@@ -1,6 +1,6 @@
 /* حجز الزيارة: اختيار الخدمة ← الموعد ← العنوان ← المريض ← الدفع والتأكيد. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, PROMOS } from './data.js';
-import { state, serviceOf, nurseOf, areaOf, quote, newBooking, save } from './store.js';
+import { state, serviceOf, nurseOf, areaOf, quote, newBooking, save, priceOf, activeServices, walletBalance } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, toast } from './ui.js';
 
 export const STEP_NAMES = ['الخدمة', 'الموعد', 'العنوان', 'المريض', 'الدفع'];
@@ -38,12 +38,13 @@ export function booking(params, query) {
 function stepService(d) {
   return `<div class="stack">
     <p class="sub">اختار الخدمة اللي محتاجها.</p>
-    ${SERVICES.map(s => `<button class="option-card" data-act="pickService" data-id="${s.id}" aria-pressed="${d.serviceId === s.id}" data-t="pick-${s.id}">
+    ${activeServices().map(s => `<button class="option-card" data-act="pickService" data-id="${s.id}" aria-pressed="${d.serviceId === s.id}" data-t="pick-${s.id}">
       <div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
       <div class="grow" style="text-align:start"><div class="strong">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة · ${s.needsRx ? 'محتاج روشتة' : 'مش محتاج روشتة'}</div></div>
-      <div class="price-tag">${money(s.price)}</div>
+      <div class="price-tag">${money(priceOf(s.id))}</div>
       <div class="radio"></div></button>`).join('')}
-    <button class="btn btn-primary btn-block mt-2" data-act="next" data-t="next-0" ${d.serviceId ? '' : 'aria-disabled="true"'}>التالي</button>
+    ${d.serviceId ? '' : '<p class="hint center mb-1">اختار خدمة الأول عشان تكمّل.</p>'}
+    <button class="btn btn-primary btn-block mt-2" data-act="next" data-t="next-0">التالي</button>
   </div>`;
 }
 
@@ -54,7 +55,7 @@ function stepTime(d) {
   const tomorrow = new Date(Date.now() + 86400000);
   return `<div class="stack">
     <div class="card"><div class="row"><div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
-      <div class="grow"><div class="strong">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة · من ${money(s.price)}</div></div></div></div>
+      <div class="grow"><div class="strong">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة · من ${money(priceOf(s.id))}</div></div></div></div>
     <p class="sub">الزيارة إمتى؟</p>
     <div class="grid grid-2">
       <button class="option-card" data-act="mode" data-v="now" aria-pressed="${d.mode === 'now'}" data-t="mode-now">
@@ -77,7 +78,8 @@ function stepTime(d) {
       </div>
       ${d.slot && (+d.slot.split(':')[0] >= 22 || +d.slot.split(':')[0] < 6) ? `<div class="banner banner-info">${icon('moon')}<span>الزيارة بالليل — بيتضاف ٢٥٪ زيادة ليلية.</span></div>` : ''}`}
     <div class="row mt-2"><button class="btn btn-outline" data-act="back">رجوع</button>
-      <button class="btn btn-primary grow" data-act="next" data-t="next-1" ${d.mode === 'now' || d.slot ? '' : 'aria-disabled="true"'}>التالي</button></div>
+      <button class="btn btn-primary grow" data-act="next" data-t="next-1">التالي</button></div>
+    ${d.mode === 'now' || d.slot ? '' : '<p class="hint center mt-1">اختار ميعاد أو "دلوقتي" عشان تكمّل.</p>'}
   </div>`;
 }
 
@@ -95,7 +97,7 @@ function stepAddress(d) {
     }).join('')}
     <button class="btn btn-outline btn-block" data-act="newAddress" data-t="add-address">${icon('plus')} عنوان جديد</button>
     <div class="row mt-2"><button class="btn btn-outline" data-act="back">رجوع</button>
-      <button class="btn btn-primary grow" data-act="next" data-t="next-2" ${d.addressId ? '' : 'aria-disabled="true"'}>التالي</button></div>
+      <button class="btn btn-primary grow" data-act="next" data-t="next-2">التالي</button></div>
   </div>`;
 }
 
@@ -151,7 +153,7 @@ function stepPay(d) {
       ${[['cash', 'cash', 'كاش عند الزيارة', 'تدفع للممرض بعد ما تخلص الزيارة'],
          ['wallet', 'wallet', 'محفظة إلكترونية', 'فودافون كاش / إنستاباي — تجريبي'],
          ['card', 'card', 'بطاقة بنكية', 'فيزا / ماستركارد — تجريبي'],
-         ['vcash', 'money', 'رصيد Nurse', 'رصيد تجريبي ٠ ج.م']].map(([v, ic, t, sub]) => `
+         ['vcash', 'money', 'رصيد Nurse', `رصيدك المتاح ${money(walletBalance())}`]].map(([v, ic, t, sub]) => `
         <button class="option-card mb-1" data-act="pay" data-v="${v}" aria-pressed="${d.payment === v}" data-t="pay-${v}">
           <div class="ic" style="width:36px;height:36px;border-radius:11px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon(ic)}</div>
           <div class="grow" style="text-align:start"><div class="strong" style="font-size:13.5px">${t}</div><div class="tiny">${sub}</div></div>
@@ -174,7 +176,8 @@ function stepPay(d) {
     <label class="checkline"><input type="checkbox" data-t="terms" ${d.terms ? 'checked' : ''} data-field="terms">
       <span class="tiny">أوافق على شروط الخدمة وسياسة الإلغاء، وأكدت إن الحالة مستقرة ومش حالة طوارئ.</span></label>
     <div class="row"><button class="btn btn-outline" data-act="back">رجوع</button>
-      <button class="btn btn-primary grow btn-lg" data-act="confirmBooking" data-t="confirm-booking" ${d.terms ? '' : 'aria-disabled="true"'}>تأكيد الحجز · ${money(q.total)}</button></div>
+      <button class="btn btn-primary grow btn-lg" data-act="confirmBooking" data-t="confirm-booking">تأكيد الحجز · ${money(q.total)}</button></div>
+    ${d.terms ? '' : '<p class="hint center mt-1">وافق على الشروط عشان تأكد الحجز.</p>'}
     <p class="tiny center">${icon('lock')} نسخة تجريبية: مفيش أي مبلغ حقيقي بيتحصل.</p>
   </div>`;
 }
