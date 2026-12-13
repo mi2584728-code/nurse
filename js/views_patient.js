@@ -556,3 +556,4 @@ function rel(iso) {
   if (diff < 1440) return `قبل ${arDigits(Math.round(diff / 60))} س`;
   return `قبل ${arDigits(Math.round(diff / 1440))} يوم`;
 }
+ZZTEST
