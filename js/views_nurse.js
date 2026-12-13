@@ -1,6 +1,6 @@
 /* شاشات الممرض: لوحة التحكم، الطلبات، الجدول، الزيارة، الأرباح، الملف، الأسعار، التغطية، المستندات. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, GOVERNORATES } from './data.js';
-import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS } from './store.js';
+import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, confirmSheet } from './ui.js';
 
 const me = () => state.nurse;
@@ -62,7 +62,7 @@ function visitCard(b) {
     <div class="tiny mt-2">${icon('pin')} ${esc(b.addressId ? (state.addresses.find(a => a.id === b.addressId) || {}).street || 'العنوان' : 'العنوان')}</div>
     <div class="row mt-2" style="gap:8px">
       <a class="btn btn-ghost btn-sm" href="#/nurse/visit/${b.id}" data-t="open-visit-${b.id}">افتح الزيارة</a>
-      <a class="btn btn-outline btn-sm" href="tel:01000000000">${icon('phone')} المريض</a>
+      <button class="btn btn-outline btn-sm" data-act="patientChat" data-id="${b.id}" data-t="msg-${b.id}">${icon('chat')} راسل المريض</button>
     </div></div>`;
 }
 
@@ -194,7 +194,7 @@ export function nursePricing() {
     ${Object.keys(n.pricing).map(id => {
       const s = serviceOf(id);
       return `<div class="list-row"><div class="ic">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
-        <div class="grow"><div class="strong" style="font-size:13px">${esc(s.ar)}</div><div class="tiny">السعر المقترح ${money(s.price)}</div></div>
+        <div class="grow"><div class="strong" style="font-size:13px">${esc(s.ar)}</div><div class="tiny">السعر المعروض للمرضى ${money(priceOf(id))}</div></div>
         <input class="input" style="width:100px;min-height:40px" type="number" value="${n.pricing[id]}" data-price="${id}" data-t="price-${id}"></div>`;
     }).join('')}
     <button class="btn btn-primary btn-block mt-2" data-act="savePrices" data-t="save-prices">حفظ الأسعار</button>
