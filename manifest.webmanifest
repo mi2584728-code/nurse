@@ -1,0 +1,16 @@
+{
+  "name": "Nurse — تمريض منزلي",
+  "short_name": "Nurse",
+  "description": "حجز ممرض مرخّص للزيارة المنزلية في مصر: حقن، كانيولا، غيار جروح، رعاية ما بعد العمليات، وتمريض ليلي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f9f9",
+  "theme_color": "#0b6b66",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
