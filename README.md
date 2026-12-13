@@ -1,5 +1,7 @@
 # Nurse — تمريض منزلي
 
+![لوحة المريض بعد الدخول](https://raw.githubusercontent.com/mi2584728-code/nurse/main/screenshots/patient-dashboard.png)
+
 منصة مصرية لحجز ممرض مرخّص للزيارة المنزلية: حقن، كانيولا ومحاليل، غيار جروح، رعاية ما بعد العمليات، رعاية كبار السن، قياسات، سحب عينات، وتمريض ليلي.
 
 - **الموقع:** https://mi2584728-code.github.io/nurse/
