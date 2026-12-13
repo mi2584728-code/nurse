@@ -18,7 +18,43 @@ export const STATUS = {
 
 export function areaOf(id) { return ALL_AREAS.find(a => a.id === id) || ALL_AREAS[0]; }
 export function serviceOf(id) { return SERVICES.find(s => s.id === id) || SERVICES[0]; }
-export function nurseOf(id) { return NURSES.find(n => n.id === id) || null; }
+
+/* أسعار الخدمات وتفعيلها بييجوا من الإدارة — التعديل في الكتالوج لازم يوصل للمريض. */
+export function priceOf(id) {
+  const o = state.admin.services.find(x => x.id === id);
+  return o && typeof o.price === 'number' && o.price > 0 ? o.price : serviceOf(id).price;
+}
+export function serviceActive(id) {
+  const o = state.admin.services.find(x => x.id === id);
+  return o ? o.active !== false : true;
+}
+export function activeServices() { return SERVICES.filter(s => serviceActive(s.id)); }
+export function activePromos() { return state.admin.promos.filter(p => p.active !== false); }
+export function areaActive(id) { return state.admin.areasActive[id] !== false; }
+export function activeAreas() { return ALL_AREAS.filter(a => areaActive(a.id)); }
+export function activeGovernorates() {
+  return GOVERNORATES.map(g => ({ ...g, areas: g.areas.filter(a => areaActive(a.id)) })).filter(g => g.areas.length);
+}
+export function walletBalance() { return Math.max(0, Math.round(state.wallet || 0)); }
+export function addWallet(n) { state.wallet = Math.max(0, Math.round((state.wallet || 0) + n)); save(); return state.wallet; }
+
+/* قائمة الممرضين = الممرضين المعتمدين + الطلبات اللي الإدارة اعتمدتها */
+export function nursesList() {
+  const approved = state.admin.approvals
+    .filter(a => a.status === 'approved' && a.nurseId !== 'me')
+    .map(a => ({
+      id: 'ap-' + a.id, name: a.name, short: (a.name || '').replace(/^أ\.\s*/, '').split(' ')[0] || a.name,
+      gender: a.gender || 'f', exp: a.exp || 3, rating: 4.7, reviews: 0, visits: 0,
+      specialties: a.specialties && a.specialties.length ? a.specialties : ['im-injection', 'vitals'],
+      areas: a.areas && a.areas.length ? a.areas : ['smouha'], response: 12, night: false, priceFactor: 1,
+      status: 'now', color: '#0e7f78', bio: 'ممرض/ة معتمد على المنصة بعد مراجعة المستندات.', tags: ['موثّق حديثًا'],
+      fresh: true
+    }));
+  const mine = state.nurse ? [{ ...state.nurse, id: 'me', rating: state.nurse.rating || 4.8,
+    tags: state.nurse.tags || ['خبرة منزلية', 'مواعيد دقيقة'] }] : [];
+  return [...NURSES, ...mine, ...approved];
+}
+export function nurseOf(id) { return nursesList().find(n => n.id === id) || null; }
 
 export function quote({ serviceId, nurseId, areaId, mode = 'scheduled', at = null, promo = null, tip = 0 }) {
   const svc = serviceOf(serviceId);
@@ -27,14 +63,14 @@ export function quote({ serviceId, nurseId, areaId, mode = 'scheduled', at = nul
   const when = at ? new Date(at) : new Date();
   const hour = when.getHours();
   const isNight = hour >= 22 || hour < 6;
-  const base = svc.price;
+  const base = priceOf(serviceId);
   const areaFee = area.fee || 0;
   const nightFee = isNight ? Math.round(base * 0.25) : 0;
   const urgentFee = mode === 'now' ? Math.round(base * 0.15) : 0;
   const nurseAdj = nurse ? Math.round(base * (nurse.priceFactor - 1)) : 0;
   const subtotal = base + areaFee + nightFee + urgentFee + nurseAdj;
   let discount = 0;
-  const p = promo ? PROMOS.find(x => x.code === promo) : null;
+  const p = promo ? activePromos().find(x => x.code === promo) : null;
   if (p && subtotal >= (p.min || 0)) {
     discount = p.type === 'pct' ? Math.min(p.max || Infinity, Math.round(subtotal * p.value / 100)) : p.value;
   }
@@ -116,7 +152,7 @@ function seedBookings() {
 
 function seed() {
   return {
-    v: 1, role: 'patient', theme: 'light', areaId: 'smouha', onboarded: false,
+    v: 1, role: 'patient', theme: 'light', areaId: 'smouha', onboarded: false, wallet: 250,
     user: { name: 'محمد إبراهيم', phone: '0100 000 0000' },
     addresses: [
       { id: 'a1', label: 'البيت', gov: 'alex', area: 'smouha', street: 'شارع فوزي معاذ، عمارة ١٢، الدور ٣', landmark: 'جنب صيدلية العزبي', notes: 'الجرس مش شغال، كلمني' },
@@ -174,6 +210,8 @@ export const state = (() => {
   return s;
 })();
 
+if (typeof state.wallet !== 'number') state.wallet = 250;
+
 const SKEY = 'nurse.session';
 export function session() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
 export function setSession(role, email) { localStorage.setItem(SKEY, JSON.stringify({ role, email, at: new Date().toISOString() })); }
@@ -206,6 +244,7 @@ export function newBooking(draft) {
     timeline: [{ k: 'created', at: nowISO() }], chat: [], rating: null, tip: 0, vitals: null, report: null, dispute: null
   };
   if (draft.nurseId) b.timeline.push({ k: 'accepted', at: nowISO() });
+  if (b.promo) { const p = state.admin.promos.find(x => x.code === b.promo); if (p) p.uses = (p.uses || 0) + 1; }
   state.bookings.unshift(b);
   notify('تم إنشاء الحجز', `حجز ${serviceOf(b.serviceId).ar} — كود الزيارة ${b.code}.`, 'booking', '#/track/' + b.id);
   save();
@@ -270,6 +309,18 @@ export function toggleFav(nurseId) {
   save(); return state.favorites.includes(nurseId);
 }
 export function markAllRead() { state.notifications.forEach(n => n.read = true); save(); }
+export function markReadOne(id) { const n = state.notifications.find(x => x.id === id); if (n) { n.read = true; save(); } }
+
+/* رسالة للدعم: بتتسجل في الإشعارات وسجل العمليات (نسخة تجريبية بدون سيرفر) */
+export function supportMessage(text) {
+  const id = uid('sp');
+  state.support = state.support || [];
+  state.support.unshift({ id, text, at: nowISO(), status: 'received' });
+  notify('وصلت رسالتك للدعم', 'هيرد عليك فريق الدعم على ' + state.user.phone + ' خلال ساعة عمل.', 'support', '');
+  log('رسالة دعم جديدة من ' + state.user.name, 'الدعم');
+  save();
+  return id;
+}
 
 /* ---- nurse side ---- */
 export function nurseAccept(id) { const b = bookingById(id); if (b) { b.nurseId = 'me'; save(); } advance(id); log(`الممرض قبل الحجز ${id}`, 'الممرض'); }
@@ -285,6 +336,10 @@ export function completeVisit(id, vitals, report) {
   while (b.status !== 'completed') advance(id);
   save();
 }
+export function approvedNurseExists(name) {
+  return state.admin.approvals.some(a => a.status === 'approved' && a.name === name);
+}
+
 export function requestPayout() {
   const n = state.nurse;
   if (n.earnings.pending < 100) return false;
