@@ -301,7 +301,32 @@ const ACT = {
     S.notify('هنبلغك أول ما ' + s.ar + ' ترجع', 'الخدمة متوقفة مؤقتًا. سجلنا طلبك وهنبعتلك إشعار أول ما تتاح.', 'info', '#/services');
     toast('سجلنا طلبك — هنبلغك', 'ok');
   },
-  markReadOne(el) { S.markReadOne(el.dataset.id); rerender(); },
+  markReadOne(el) { S.markReadOne(el.dataset.id); rerender(); toast('اتعلّم كمقروء'); },
+  openNotif(el) {
+    S.markReadOne(el.dataset.id);
+    const href = el.dataset.href;
+    if (href) location.hash = href; else rerender();
+  },
+  reschedule(el) {
+    const b = S.bookingById(el.dataset.id); if (!b) return;
+    state.uiResched = { id: b.id, day: 0, slot: '' };
+    openSheet({ title: 'تأجيل الموعد', testid: 'resched-sheet', body: reschedBody() });
+  },
+  reschedDay(el) { state.uiResched.day = +el.dataset.v; openSheet({ title: 'تأجيل الموعد', testid: 'resched-sheet', body: reschedBody() }); },
+  reschedSlot(el) { state.uiResched.slot = el.dataset.v; openSheet({ title: 'تأجيل الموعد', testid: 'resched-sheet', body: reschedBody() }); },
+  saveResched() {
+    const r = state.uiResched || {}; const b = S.bookingById(r.id);
+    if (!b) return closeSheet();
+    if (!r.slot) return toast('اختار الساعة الأول', 'err');
+    const at = slotISO(r.day || 0, r.slot);
+    if (new Date(at).getTime() - Date.now() < 3600e3) return toast('لازم الموعد الجديد يكون بعد ساعة على الأقل من دلوقتي', 'err');
+    const label = fmtDate(at) + ' · ' + fmtTime(at);
+    const q = S.rescheduleBooking(b.id, at, label);
+    state.uiResched = null;
+    closeSheet();
+    toast('تم التأجيل — ' + label + ' · ' + money(q.total), 'ok');
+    render();
+  },
   quick(el) {
     const map = { now: '', night: 'night', checks: 'checks', postop: 'postop' };
     go('/services', map[el.dataset.q] ? { cat: map[el.dataset.q] } : {});
@@ -596,6 +621,38 @@ const ACT = {
 };
 
 /* ---------- النماذج المساعدة ---------- */
+function slotISO(day, slot) {
+  const d = new Date();
+  d.setDate(d.getDate() + (day || 0));
+  const [h, m] = String(slot || '10:00').split(':').map(Number);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+}
+function reschedBody() {
+  const r = state.uiResched || {};
+  const b = S.bookingById(r.id);
+  if (!b) return '<p class="tiny">الحجز مش موجود.</p>';
+  const slots = ['09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00', '23:00'];
+  const at = r.slot ? slotISO(r.day || 0, r.slot) : b.at;
+  const addr = state.addresses.find(a => a.id === b.addressId);
+  const q = S.quote({ serviceId: b.serviceId, nurseId: b.nurseId, areaId: addr ? addr.area : state.areaId, mode: b.mode, at, promo: b.promo });
+  const diff = q.total - b.price.total;
+  return `<p class="tiny mb-2">الموعد الحالي: ${fmtDate(b.at)} · ${fmtTime(b.at)}</p>
+    <div class="field"><label class="label">اليوم الجديد</label>
+      <div class="row wrap" style="gap:6px">
+        ${['النهاردة', 'بكرة', 'بعد بكرة'].map((t, i) => `<button class="chip ${(r.day || 0) === i ? 'active' : ''}" data-act="reschedDay" data-v="${i}" data-t="rday-${i}">${t}</button>`).join('')}
+      </div></div>
+    <div class="field"><label class="label">الساعة</label>
+      <div class="row wrap" style="gap:6px">
+        ${slots.map(sl => `<button class="slot" data-act="reschedSlot" data-v="${sl}" aria-pressed="${r.slot === sl}" data-t="rslot-${sl}">${arDigits(sl.replace(':00', ''))}:٠٠</button>`).join('')}
+      </div></div>
+    <div class="card card-flat" style="background:var(--mint-50);border-color:var(--mint-100)">
+      <div class="price-line"><span>الإجمالي بعد التأجيل</span><b data-t="resched-total">${money(q.total)}</b></div>
+      ${diff ? `<div class="tiny">${diff > 0 ? 'بيزيد' : 'بيقل'} ${money(Math.abs(diff))}${q.nightFee ? ' (زيادة ليلية)' : ''}</div>` : '<div class="tiny">السعر مش هيتغير.</div>'}
+    </div>
+    <button class="btn btn-primary btn-block mt-2" data-act="saveResched" data-t="save-resched">تأكيد التأجيل</button>
+    <p class="tiny center mt-1">التأجيل مجاني قبل الموعد بأكتر من ساعة.</p>`;
+}
 function openAddressForm(id) {
   const a = state.addresses.find(x => x.id === id) || { label: '', gov: 'alex', area: state.areaId, street: '', landmark: '', notes: '' };
   openSheet({
