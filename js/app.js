@@ -106,7 +106,7 @@ function shell(navKey, body) {
   const tabs = TABS[role];
   const roleName = { patient: 'مريض', nurse: 'ممرض', admin: 'إدارة' }[role];
   return `
-  <div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><b>نسخة عرض تجريبية</b> — كل الأسماء والأرقام والمراجعات توضيحية، ومفيش أي مدفوعات حقيقية.</div>
+  ${state.ribbonHidden ? '' : `<div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><span class="rb-text"><b>نسخة عرض تجريبية</b> — الأسماء والأرقام توضيحية ومفيش مدفوعات حقيقية.</span><button class="ribbon-x" data-act="hideRibbon" aria-label="إخفاء التنبيه" data-t="ribbon-x">${icon('x')}</button></div>`}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#/" aria-label="Nurse الرئيسية" data-t="brand">
@@ -114,10 +114,11 @@ function shell(navKey, body) {
         <span><span class="brand-name">Nurse</span><span class="brand-sub">تمريض منزلي</span></span>
       </a>
       <div class="topbar-spacer"></div>
-      ${onLoginPage ? '' : `<button class="pill-btn" data-act="pickArea" data-t="area-btn">${icon('pin')} <span>${esc(area.ar)}</span></button>
+      ${onLoginPage ? '' : `<button class="pill-btn area-pill" data-act="pickArea" data-t="area-btn">${icon('pin')} <span>${esc(area.ar)}</span></button>
       <a class="icon-btn" href="#/notifications" aria-label="الإشعارات" data-t="bell">${icon('bell')}${unread ? '<i class="badge-dot"></i>' : ''}</a>
-      <button class="icon-btn" data-act="theme" aria-label="تبديل المظهر" data-t="theme">${icon(state.theme === 'dark' ? 'sun' : 'moon')}</button>
-      <button class="pill-btn" data-act="roleSheet" data-t="role-btn">${icon('user')} <span class="role">${roleName}</span></button>`}
+      <button class="icon-btn theme-btn" data-act="theme" aria-label="تبديل المظهر" data-t="theme">${icon(state.theme === 'dark' ? 'sun' : 'moon')}</button>
+      <button class="pill-btn role-btn" data-act="roleSheet" data-t="role-btn">${icon('user')} <span class="role">${roleName}</span></button>
+      <button class="icon-btn menu-btn" data-act="menu" aria-label="القائمة" aria-expanded="false" data-t="menu-btn">${icon('menu')}</button>`}
     </div>
   </header>
   <main class="main" id="view" tabindex="-1">${body}</main>
@@ -233,6 +234,74 @@ const ACT = {
   gotoLogin() { closeSheet(); location.hash = '#/login'; },
   setRole(el) { closeSheet(); location.hash = el.dataset.v === 'nurse' ? '#/nurse' : el.dataset.v === 'admin' ? '#/admin' : '#/'; },
 
+  hideRibbon() { state.ribbonHidden = true; S.save(); render(); },
+  menu() {
+    const role = roleOf();
+    const area = ALL_AREAS.find(a => a.id === state.areaId) || ALL_AREAS[0];
+    const link = (href, ic, t, sub = '') => `<a class="menu-item" href="${href}" data-close-sheet data-t="menu-${ic}"><span class="ic">${icon(ic)}</span><span class="grow"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span>${icon('chevron', 'chev')}</a>`;
+    const patientLinks = [
+      link('#/', 'home', 'الرئيسية'), link('#/services', 'grid', 'كل الخدمات'),
+      link('#/nurses', 'users', 'الممرضين'), link('#/orders', 'bag', 'حجوزاتي'),
+      link('#/notifications', 'bell', 'الإشعارات', S.unreadCount() ? S.unreadCount() + ' غير مقروء' : ''),
+      link('#/account', 'user', 'حسابي'), link('#/account/addresses', 'pin', 'عناويني'),
+      link('#/account/family', 'users', 'أفراد الأسرة'), link('#/help', 'info', 'المساعدة'),
+      link('#/about', 'doc', 'عن Nurse'), link('#/nurse-join', 'briefcase', 'انضم كممرض')
+    ];
+    const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bell', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/help', 'info', 'المساعدة')];
+    const adminLinks = [link('#/admin', 'chart', 'نظرة عامة'), link('#/admin/approvals', 'badge', 'الموافقات'), link('#/admin/bookings', 'doc', 'الحجوزات'), link('#/admin/disputes', 'alert', 'الشكاوى'), link('#/admin/payouts', 'wallet', 'المدفوعات'), link('#/admin/catalogue', 'grid', 'الكتالوج'), link('#/admin/promos', 'sparkle', 'أكواد الخصم'), link('#/admin/areas', 'pin', 'المناطق'), link('#/admin/settings', 'settings', 'الإعدادات'), link('#/admin/reports', 'chart', 'التقارير'), link('#/admin/audit', 'history', 'سجل العمليات')];
+    const links = role === 'admin' ? adminLinks : role === 'nurse' ? nurseLinks : patientLinks;
+    openSheet({
+      title: 'القائمة', testid: 'menu-sheet',
+      body: `<div class="menu-grid">${links.join('')}</div>
+        <div class="divider"></div>
+        <div class="menu-grid">
+          <button class="menu-item" data-act="theme" data-t="menu-theme"><span class="ic">${icon(state.theme === 'dark' ? 'sun' : 'moon')}</span><span class="grow"><b>المظهر</b><small>${state.theme === 'dark' ? 'داكن' : 'فاتح'}</small></span></button>
+          <button class="menu-item" data-act="pickArea" data-t="menu-area"><span class="ic">${icon('pin')}</span><span class="grow"><b>منطقتي</b><small>${esc(area.ar)}</small></span></button>
+          <button class="menu-item" data-act="support" data-t="menu-support"><span class="ic">${icon('chat')}</span><span class="grow"><b>كلّم الدعم</b><small>${esc(BRAND.supportHours)}</small></span></button>
+        </div>
+        <div class="divider"></div>
+        <div class="row" style="gap:8px">
+          <button class="btn btn-outline grow btn-sm" data-act="roleSheet" data-t="menu-roles">${icon('user')} غيّر الدور</button>
+          <button class="btn btn-outline grow btn-sm" data-act="logout" data-t="menu-logout">${icon('logout')} خروج</button>
+        </div>
+        <p class="tiny center mt-2">نسخة عرض تجريبية — البيانات محفوظة في متصفحك بس.</p>`
+    });
+  },
+  support() {
+    const sp = state.support || [];
+    openSheet({
+      title: 'كلّم الدعم', testid: 'support-sheet',
+      body: `<p class="tiny mb-2">${esc(BRAND.supportHours)}. اكتب رسالتك وفريق الدعم هيتواصل معاك على ${esc(state.user.phone)}. النسخة دي تجريبية — الرسالة بتتحفظ في حسابك.</p>
+        <div class="chat-box" data-t="support-thread">${sp.slice(0, 5).reverse().map(m => `<div class="msg me">${esc(m.text)}<span class="t">${fmtTime(m.at)}</span></div>`).join('') || '<p class="tiny">مفيش رسائل سابقة.</p>'}</div>
+        <div class="field mt-2"><label class="label" for="sp-text">رسالتك</label>
+          <textarea class="textarea" id="sp-text" data-t="support-text" placeholder="اكتب المشكلة أو السؤال…"></textarea></div>
+        <button class="btn btn-primary btn-block" data-act="sendSupport" data-t="send-support">إرسال للدعم</button>`
+    });
+  },
+  sendSupport() {
+    const el = $('[data-t="support-text"]');
+    const text = (el && el.value || '').trim();
+    if (text.length < 5) return toast('اكتب رسالتك الأول', 'err');
+    S.supportMessage(text);
+    closeSheet(); toast('وصلت رسالتك للدعم', 'ok'); render();
+  },
+  emergency() {
+    openSheet({
+      title: 'حالة طارئة', testid: 'emergency-sheet',
+      body: `<div class="banner banner-danger mb-2">${icon('alert')}<span>لو في ألم صدر، ضيق نفس شديد، فقدان وعي، أو نزيف مش متحكم فيه — اتصل بالطوارئ فورًا. الحجز المنزلي للحالات المستقرة بس.</span></div>
+        <div class="stack">
+          <a class="list-row" href="tel:123"><div class="ic" style="background:#fdeceb;color:var(--red)">${icon('phone')}</div><div class="grow" style="text-align:start"><div class="strong">الإسعاف</div><div class="tiny">١٢٣</div></div></a>
+          <a class="list-row" href="tel:180"><div class="ic">${icon('phone')}</div><div class="grow" style="text-align:start"><div class="strong">المطافئ</div><div class="tiny">١٨٠</div></div></a>
+          <a class="list-row" href="tel:122"><div class="ic">${icon('phone')}</div><div class="grow" style="text-align:start"><div class="strong">الشرطة</div><div class="tiny">١٢٢</div></div></a>
+        </div>`
+    });
+  },
+  notifyMe(el) {
+    const s = S.serviceOf(el.dataset.id);
+    S.notify('هنبلغك أول ما ' + s.ar + ' ترجع', 'الخدمة متوقفة مؤقتًا. سجلنا طلبك وهنبعتلك إشعار أول ما تتاح.', 'info', '#/services');
+    toast('سجلنا طلبك — هنبلغك', 'ok');
+  },
+  markReadOne(el) { S.markReadOne(el.dataset.id); rerender(); },
   quick(el) {
     const map = { now: '', night: 'night', checks: 'checks', postop: 'postop' };
     go('/services', map[el.dataset.q] ? { cat: map[el.dataset.q] } : {});
@@ -284,6 +353,16 @@ const ACT = {
     S.save(); closeSheet(); ACT.chat(el); toast('تم إرسال الرسالة', 'ok');
   },
 
+  patientChat(el) {
+    const b = S.bookingById(el.dataset.id); if (!b) return;
+    const msgs = b.chat || [];
+    openSheet({
+      title: 'محادثة ' + (b.patient.name || 'المريض'), testid: 'chat-sheet',
+      body: `<div class="chat-box" data-t="chat-box">${msgs.map(m => `<div class="msg ${m.by === 'me' ? 'them' : 'me'}">${esc(m.text)}<span class="t">${fmtTime(m.at)}</span></div>`).join('') || '<p class="tiny">ابدأ المحادثة بسؤال بسيط.</p>'}</div>
+        <div class="input-group mt-2"><input class="input" data-t="chat-input" placeholder="اكتب رسالة…"><button class="btn btn-primary" data-act="sendChat" data-id="${b.id}" data-t="send-chat">إرسال</button></div>
+        <p class="tiny mt-1">ردود المريض في النسخة التجريبية تلقائية للعرض.</p>`
+    });
+  },
   star(el) { state.uiRate = state.uiRate || { stars: 0, tags: [] }; state.uiRate.stars = +el.dataset.v; rerender(); },
   rtag(el) {
     state.uiRate = state.uiRate || { stars: 0, tags: [] };
@@ -350,8 +429,13 @@ const ACT = {
   },
   confirmBooking() {
     const d = B.ensureDraft();
-    if (!d.terms) return toast('لازم توافق على الشروط', 'err');
+    if (!d.terms) return toast('لازم توافق على الشروط الأول', 'err');
+    if (!d.serviceId) return toast('اختار الخدمة الأول', 'err');
     const at = d.mode === 'now' ? new Date().toISOString() : B.slotDate(d);
+    const areaId = (state.addresses.find(a => a.id === d.addressId) || {}).area || state.areaId;
+    const q = S.quote({ serviceId: d.serviceId, nurseId: d.nurseId, areaId, mode: d.mode, at, promo: d.promo });
+    if (d.payment === 'vcash' && S.walletBalance() < q.total) return toast('الرصيد مش كافي — اختار طريقة دفع تانية', 'err');
+    if (d.payment === 'vcash') S.addWallet(-q.total);
     const b = S.newBooking({ ...d, at, patient: d.patient });
     state.draft = null; S.save();
     toast('تم الحجز — كود الزيارة ' + b.code, 'ok');
@@ -518,7 +602,7 @@ function openAddressForm(id) {
     title: id ? 'تعديل العنوان' : 'عنوان جديد', testid: 'address-sheet',
     body: `<div class="field"><label class="label">اسم العنوان</label><input class="input" data-t="addr-label" value="${esc(a.label)}" placeholder="البيت / الشغل" data-addr="label"></div>
       <div class="field"><label class="label">المنطقة</label><select class="select" data-t="addr-area" data-addr="area">
-        ${GOVERNORATES.map(g => `<optgroup label="${esc(g.ar)}">${g.areas.map(x => `<option value="${x.id}" ${a.area === x.id ? 'selected' : ''}>${esc(x.ar)}</option>`).join('')}</optgroup>`).join('')}
+        ${S.activeGovernorates().map(g => `<optgroup label="${esc(g.ar)}">${g.areas.map(x => `<option value="${x.id}" ${a.area === x.id ? 'selected' : ''}>${esc(x.ar)}</option>`).join('')}</optgroup>`).join('')}
       </select></div>
       <div class="field"><label class="label">العنوان بالتفصيل</label><textarea class="textarea" data-t="addr-street" data-addr="street" placeholder="شارع، عمارة، دور، شقة">${esc(a.street)}</textarea></div>
       <div class="field"><label class="label">علامة مميزة</label><input class="input" data-t="addr-landmark" value="${esc(a.landmark || '')}" data-addr="landmark" placeholder="جنب صيدلية…"></div>
