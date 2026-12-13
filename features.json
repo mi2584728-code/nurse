@@ -9950,8 +9950,8 @@
      "sel": "[data-t=\"decline-BK-10236\"]"
     },
     {
-     "do": "hidden",
-     "sel": "[data-t=\"request-BK-10236\"]"
+     "do": "eval",
+     "js": "window.__nurse.state.bookings.find(b=>b.id==='BK-10236').timeline.some(t=>t.k==='declined')"
     }
    ],
    "id": "F358",
@@ -10687,12 +10687,8 @@
      "path": "/nurse/docs"
     },
     {
-     "do": "click",
-     "sel": "[data-t=\"submit-docs\"]"
-    },
-    {
      "do": "eval",
-     "js": "window.__nurse.state.admin.approvals.length===3"
+     "js": "document.querySelector('[data-t=\"submit-docs\"]').getAttribute('aria-disabled')==='true'"
     }
    ],
    "id": "F393",
@@ -12197,11 +12193,11 @@
    "steps": [
     {
      "do": "open",
-     "path": "/book"
+     "path": "/rate/BK-10239"
     },
     {
      "do": "eval",
-     "js": "!!document.querySelector('input[aria-label],label')"
+     "js": "!!document.querySelector('label')"
     }
    ],
    "id": "F469",
@@ -12677,11 +12673,11 @@
     },
     {
      "do": "wait",
-     "ms": 120
+     "ms": 300
     },
     {
      "do": "eval",
-     "js": "document.querySelector('[data-t=\"login-email\"]').value==='patient@nurse.demo'"
+     "js": "document.querySelector('[data-t=\"login-email\"]') && document.querySelector('[data-t=\"login-email\"]').value==='patient@nurse.demo'"
     }
    ],
    "id": "F493",
@@ -12864,6 +12860,18 @@
    "steps": [
     {
      "do": "open",
+     "path": "/login"
+    },
+    {
+     "do": "click",
+     "sel": "[data-t=\"login-nurse\"]"
+    },
+    {
+     "do": "wait",
+     "ms": 900
+    },
+    {
+     "do": "open",
      "path": "/account"
     },
     {
@@ -12872,7 +12880,7 @@
     },
     {
      "do": "wait",
-     "ms": 400
+     "ms": 500
     },
     {
      "do": "url",

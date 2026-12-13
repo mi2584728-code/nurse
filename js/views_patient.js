@@ -504,7 +504,15 @@ export function report(id) {
 export function help() {
   return `
   <h1 class="h1 mb-2">المساعدة والأسئلة</h1>
-  <div class="banner banner-danger mb-2">${icon('alert')}<span><b>حالة طارئة؟</b> اتصل بـ ١٢٣ فورًا. المنصة مش بديل عن الطوارئ.</span></div>
+  <div class="banner banner-danger mb-2">${icon('alert')}<span><b>حالة طارئة؟</b> اتصل بـ ١٢٣ فورًا. المنصة مش بديل عن الطبيب المعالج ولا عن الطوارئ.</span></div>
+  <div class="card mb-2" data-t="help-pricing">
+    <div class="strong mb-1">السعر بيتحدد إزاي</div>
+    <p class="tiny">سعر الخدمة + فرق المنطقة + زيادة الليل (١٠م–٦ص) + زيادة الاستعجال لو حجزت "دلوقتي". الإجمالي بيظهر قبل التأكيد ومفيش أي مبلغ بيتضاف بعد الزيارة.</p>
+  </div>
+  <div class="card mb-2" data-t="help-cancel">
+    <div class="strong mb-1">سياسة الإلغاء</div>
+    <p class="tiny">الإلغاء مجاني قبل وصول الممرض بأكتر من ساعة. بعد قبول الممرض وقبل ساعة من الموعد بيتخصم ٢٥٪. لو الممرض وصل، الحجز بيتحسب كامل.</p>
+  </div>
   <div class="card">
     ${FAQ.map((f, i) => `<details style="padding:8px 0;border-bottom:1px solid var(--line-2)" data-t="faq-${i}"><summary style="font-weight:600;cursor:pointer">${esc(f.q)}</summary><p class="tiny mt-1">${esc(f.a)}</p></details>`).join('')}
   </div>

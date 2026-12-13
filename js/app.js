@@ -199,7 +199,7 @@ const ACT = {
       toast('أهلًا بيك — ' + r.ar, 'ok');
       location.hash = LG.homeFor(r.id);
       if (location.hash === LG.homeFor(r.id)) render();
-    }, 420);
+    }, 700);
   },
   loginSubmit() {
     const em = ($('[data-t="login-email"]') || {}).value || '';

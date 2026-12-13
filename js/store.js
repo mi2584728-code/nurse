@@ -272,7 +272,7 @@ export function toggleFav(nurseId) {
 export function markAllRead() { state.notifications.forEach(n => n.read = true); save(); }
 
 /* ---- nurse side ---- */
-export function nurseAccept(id) { advance(id); log(`الممرض قبل الحجز ${id}`, 'الممرض'); }
+export function nurseAccept(id) { const b = bookingById(id); if (b) { b.nurseId = 'me'; save(); } advance(id); log(`الممرض قبل الحجز ${id}`, 'الممرض'); }
 export function nurseDecline(id) {
   const b = bookingById(id); if (!b) return;
   b.status = 'searching'; b.nurseId = null; b.timeline.push({ k: 'declined', at: nowISO() });
