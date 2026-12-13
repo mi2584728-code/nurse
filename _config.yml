@@ -1,0 +1,7 @@
+exclude:
+  - _internal
+  - README.md
+  - IDEAS.md
+  - features.json
+  - node_modules
+  - "*.mjs"
