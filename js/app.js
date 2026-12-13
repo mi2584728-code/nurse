@@ -99,6 +99,7 @@ function roleOf() {
 }
 
 function shell(navKey, body) {
+  const onLoginPage = (parseHash().parts[0] || '') === 'login';
   const area = ALL_AREAS.find(a => a.id === state.areaId) || ALL_AREAS[0];
   const unread = S.unreadCount();
   const role = roleOf();
@@ -113,10 +114,10 @@ function shell(navKey, body) {
         <span><span class="brand-name">Nurse</span><span class="brand-sub">تمريض منزلي</span></span>
       </a>
       <div class="topbar-spacer"></div>
-      <button class="pill-btn" data-act="pickArea" data-t="area-btn">${icon('pin')} <span>${esc(area.ar)}</span></button>
+      ${onLoginPage ? '' : `<button class="pill-btn" data-act="pickArea" data-t="area-btn">${icon('pin')} <span>${esc(area.ar)}</span></button>
       <a class="icon-btn" href="#/notifications" aria-label="الإشعارات" data-t="bell">${icon('bell')}${unread ? '<i class="badge-dot"></i>' : ''}</a>
       <button class="icon-btn" data-act="theme" aria-label="تبديل المظهر" data-t="theme">${icon(state.theme === 'dark' ? 'sun' : 'moon')}</button>
-      <button class="pill-btn" data-act="roleSheet" data-t="role-btn">${icon('user')} <span class="role">${roleName}</span></button>
+      <button class="pill-btn" data-act="roleSheet" data-t="role-btn">${icon('user')} <span class="role">${roleName}</span></button>`}
     </div>
   </header>
   <main class="main" id="view" tabindex="-1">${body}</main>
