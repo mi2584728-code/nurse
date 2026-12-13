@@ -1,6 +1,6 @@
 /* شاشات المريض: الرئيسية، الخدمات، تفاصيل الخدمة، الممرضين، ملف الممرض. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, FAQ, REVIEWS, REVIEW_TAGS, BRAND, PROMOS } from './data.js';
-import { state, serviceOf, nurseOf, areaOf, quote, bookingById, STATUS, toggleFav } from './store.js';
+import { state, serviceOf, nurseOf, areaOf, quote, bookingById, STATUS, toggleFav, priceOf, serviceActive, activeServices, nursesList, walletBalance } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState } from './ui.js';
 
 const svcById = id => serviceOf(id);
@@ -8,8 +8,10 @@ const svcById = id => serviceOf(id);
 export function home() {
   const area = areaOf(state.areaId);
   const active = state.bookings.filter(b => !['completed', 'cancelled'].includes(b.status));
-  const nearby = NURSES.filter(n => n.areas.includes(state.areaId)).sort((a, b) => b.rating - a.rating);
-  const pool = nearby.length ? nearby : NURSES.slice(0, 4);
+  const all = nursesList();
+  const nearby = all.filter(n => n.areas.includes(state.areaId)).sort((a, b) => b.rating - a.rating);
+  const pool = nearby.length ? nearby : all.slice(0, 4);
+  const live = activeServices();
   return `
   <section class="hero">
     <h1>ممرض مرخّص يوصلك البيت<br>في أقل من ساعة</h1>
@@ -54,12 +56,12 @@ export function home() {
 
   <div class="section-head"><h2>محتاج إيه النهاردة؟</h2><a class="link-more" href="#/services">كل الخدمات</a></div>
   <div class="grid grid-2" data-t="home-services">
-    ${SERVICES.filter(s => s.popular).slice(0, 4).map(s => `
+    ${live.filter(s => s.popular).slice(0, 4).map(s => `
       <a class="svc svc-tile" href="#/service/${s.id}" data-t="svc-tile-${s.id}">
         <div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
         <div class="svc-name">${esc(s.ar)}</div>
         <div class="row-between" style="width:100%">
-          <span class="svc-price">${money(s.price)}</span>
+          <span class="svc-price">${money(priceOf(s.id))}</span>
           <span class="tiny">${arDigits(s.dur)} د</span>
         </div>
       </a>`).join('')}
@@ -71,7 +73,7 @@ export function home() {
       <a class="card" href="#/nurse/${n.id}" style="width:200px;flex:0 0 auto" data-t="home-nurse-${n.id}">
         <div class="row">${avatar(n)}<div><div class="strong" style="font-size:13px">${esc(n.name)}</div>
         <div class="tiny">${stars(n.rating)} ${num(n.rating)} · ${arDigits(n.visits)} زيارة</div></div></div>
-        <div class="row wrap mt-2" style="gap:4px">${n.tags.slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
+        <div class="row wrap mt-2" style="gap:4px">${(n.tags || []).slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
       </a>`).join('')}
   </div>
 
@@ -93,7 +95,7 @@ export function services(params, query) {
   const cat = query.cat || '';
   const sort = query.sort || 'pop';
   const avail = query.avail || '';
-  let list = SERVICES.filter(s => (!cat || s.cat === cat) && (!q || (s.ar + ' ' + s.en + ' ' + s.desc).includes(q)));
+  let list = activeServices().filter(s => (!cat || s.cat === cat) && (!q || (s.ar + ' ' + s.en + ' ' + s.desc).includes(q)));
   if (sort === 'price') list = [...list].sort((a, b) => a.price - b.price);
   else if (sort === 'priceDesc') list = [...list].sort((a, b) => b.price - a.price);
   else if (sort === 'pop') list = [...list].sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0));
@@ -109,7 +111,7 @@ export function services(params, query) {
       <input class="input" type="search" name="q" value="${esc(q)}" placeholder="ابحث: حقن، كانيولا، غيار…" data-t="services-search" aria-label="بحث">
     </div>
   </form>
-  <div class="hstack mb-2">
+  <div class="chips mb-2">
     <button class="chip ${!cat ? 'active' : ''}" data-act="filter" data-k="cat" data-v="" data-t="cat-all">الكل</button>
     ${CATEGORIES.map(c => `<button class="chip ${cat === c.id ? 'active' : ''}" data-act="filter" data-k="cat" data-v="${c.id}" data-t="cat-${c.id}">${icon(c.icon)} ${esc(c.ar)}</button>`).join('')}
   </div>
@@ -131,7 +133,7 @@ export function services(params, query) {
           <div class="svc-meta"><span>${arDigits(s.dur)} دقيقة</span><span>${s.needsRx ? 'محتاج روشتة' : 'مش محتاج روشتة'}</span></div>
         </div>
         <div class="svc-price-col">
-          <div class="svc-price">${money(s.price)}</div>
+          <div class="svc-price">${money(priceOf(s.id))}</div>
           <div class="tiny">يبدأ من</div>
         </div>
       </a>`).join('') : emptyState('search', 'مفيش نتائج', 'جرّب كلمة تانية أو شيل الفلاتر.', `<button class="btn btn-outline btn-sm mt-2" data-act="clearFilters">شيل الفلاتر</button>`)}
@@ -141,11 +143,13 @@ export function services(params, query) {
 export function serviceDetail(id) {
   const s = svcById(id);
   const area = areaOf(state.areaId);
-  const avail = NURSES.filter(n => n.specialties.includes(s.id) && n.areas.includes(state.areaId));
-  const others = SERVICES.filter(x => x.cat === s.cat && x.id !== s.id).slice(0, 3);
+  const on = serviceActive(s.id);
+  const avail = nursesList().filter(n => n.specialties.includes(s.id) && n.areas.includes(state.areaId));
+  const others = activeServices().filter(x => x.cat === s.cat && x.id !== s.id).slice(0, 3);
   const q = quote({ serviceId: s.id, areaId: state.areaId });
   return `
   <a class="btn-link mb-2" href="#/services" style="display:inline-block">→ كل الخدمات</a>
+  ${on ? '' : `<div class="banner banner-warn mb-2">${icon('alert')}<span>الخدمة دي متوقفة مؤقتًا ومش بتتقبل حجز دلوقتي.</span></div>`}
   <div class="card card-pad-lg">
     <div class="row" style="align-items:flex-start">
       <div class="svc-icon" style="width:60px;height:60px">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
@@ -162,7 +166,8 @@ export function serviceDetail(id) {
     <div class="row-between mt-2" style="background:var(--mint-50);padding:12px;border-radius:14px">
       <div><div class="tiny">السعر في ${esc(area.ar)}</div><div class="strong" style="font-size:20px" data-t="service-price">${money(q.total)}</div></div>
       <div class="row" style="gap:8px"><button class="icon-btn" data-act="shareService" data-id="${s.id}" aria-label="مشاركة" data-t="share-service">${icon('share')}</button>
-      <a class="btn btn-primary" href="#/book/${s.id}" data-t="service-book">احجز الزيارة</a></div>
+      ${on ? `<a class="btn btn-primary" href="#/book/${s.id}" data-t="service-book">احجز الزيارة</a>`
+        : `<button class="btn btn-outline" data-act="notifyMe" data-id="${s.id}" data-t="service-soon">${icon('bell')} بلّغني لما ترجع</button>`}</div>
     </div>
   </div>
 
@@ -182,7 +187,7 @@ export function serviceDetail(id) {
       ${avatar(n)}
       <div class="grow"><div class="strong">${esc(n.name)} ${n.status === 'now' ? '<span class="badge badge-green">متاح</span>' : ''}</div>
         <div class="tiny">${stars(n.rating)} ${num(n.rating)} · ${arDigits(n.exp)} سنة خبرة · يرد في ${arDigits(n.response)} د</div></div>
-      <div class="price-tag">${money(Math.round(s.price * n.priceFactor))}</div>
+      <div class="price-tag">${money(Math.round(priceOf(s.id) * n.priceFactor))}</div>
     </a>`).join('')}</div>`
     : `<div class="banner banner-warn">${icon('alert')}<span>مفيش ممرض متاح للخدمة دي في ${esc(area.ar)} دلوقتي — غيّر المنطقة من أعلى الصفحة أو كلّم الدعم.</span></div>`}
 
@@ -198,14 +203,14 @@ export function nurses(params, query) {
   const night = query.night === '1';
   const sort = query.sort || 'rating';
   const areaOnly = query.area === '1';
-  let list = NURSES.filter(n => (!serviceId || n.specialties.includes(serviceId)) && (!gender || n.gender === gender) && (!night || n.night));
+  let list = nursesList().filter(n => (!serviceId || n.specialties.includes(serviceId)) && (!gender || n.gender === gender) && (!night || n.night));
   if (areaOnly) list = list.filter(n => n.areas.includes(state.areaId));
-  const priceOf = n => Math.round((serviceId ? svcById(serviceId).price : 200) * n.priceFactor);
-  list = [...list].sort((a, b) => sort === 'price' ? priceOf(a) - priceOf(b) : sort === 'response' ? a.response - b.response : b.rating - a.rating);
+  const nursePrice = n => Math.round((serviceId ? priceOf(serviceId) : 200) * n.priceFactor);
+  list = [...list].sort((a, b) => sort === 'price' ? nursePrice(a) - nursePrice(b) : sort === 'response' ? a.response - b.response : b.rating - a.rating);
   return `
   <div class="row-between mb-2"><h1 class="h1">الممرضين</h1><span class="badge badge-gray">${arDigits(list.length)}</span></div>
   ${serviceId ? `<div class="banner banner-info mb-2">${icon('info')}<span>بتشوف ممرضين بيعملوا: <b>${esc(svcById(serviceId).ar)}</b></span></div>` : ''}
-  <div class="hstack mb-2">
+  <div class="chips mb-2">
     <button class="chip ${!gender ? 'active' : ''}" data-act="nfilter" data-k="gender" data-v="">الكل</button>
     <button class="chip ${gender === 'f' ? 'active' : ''}" data-act="nfilter" data-k="gender" data-v="f" data-t="nf-female">ممرضات</button>
     <button class="chip ${gender === 'm' ? 'active' : ''}" data-act="nfilter" data-k="gender" data-v="m" data-t="nf-male">ممرضين</button>
@@ -227,19 +232,19 @@ export function nurses(params, query) {
         <div class="grow">
           <div class="strong">${esc(n.name)}</div>
           <div class="tiny">${stars(n.rating)} ${num(n.rating)} (${arDigits(n.reviews)}) · ${arDigits(n.exp)} سنة خبرة</div>
-          <div class="row wrap mt-1" style="gap:4px">${n.tags.slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
+          <div class="row wrap mt-1" style="gap:4px">${(n.tags || []).slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
         </div>
-        <div style="text-align:center"><div class="price-tag">${money(priceOf(n))}</div><div class="tiny">${n.status === 'now' ? 'متاح دلوقتي' : 'مشغول'}</div></div>
+        <div style="text-align:center"><div class="price-tag">${money(nursePrice(n))}</div><div class="tiny">${n.status === 'now' ? 'متاح دلوقتي' : 'مشغول'}</div></div>
       </a>`).join('') : emptyState('users', 'مفيش ممرض مطابق', 'جرّب تشيل بعض الفلاتر أو تغيّر المنطقة.')}
   </div>`;
 }
 
 export function nurseProfile(id) {
-  const n = nurseOf(id) || NURSES[0];
+  const n = nurseOf(id) || nursesList()[0];
   const revs = REVIEWS[n.id] || [];
   const fav = state.favorites.includes(n.id);
   const areaNames = n.areas.map(a => (ALL_AREAS.find(x => x.id === a) || {}).ar).filter(Boolean);
-  const svcs = SERVICES.filter(s => n.specialties.includes(s.id));
+  const svcs = SERVICES.filter(s => n.specialties.includes(s.id) && serviceActive(s.id));
   return `
   <a class="btn-link mb-2" href="#/nurses" style="display:inline-block">→ كل الممرضين</a>
   <div class="card card-pad-lg">
@@ -259,14 +264,14 @@ export function nurseProfile(id) {
       ${n.night ? '<span class="badge badge-blue">متاح بالليل</span>' : ''}
     </div>
     <p class="sub mt-2">${esc(n.bio)}</p>
-    <div class="row wrap mt-2" style="gap:6px">${n.tags.map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
+    <div class="row wrap mt-2" style="gap:6px">${(n.tags || []).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
   </div>
 
   <div class="section-head"><h2>الخدمات والأسعار</h2></div>
   <div class="card">
     ${svcs.map(s => `<div class="list-row"><div class="ic">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
       <div class="grow"><div class="strong" style="font-size:13.5px">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة</div></div>
-      <div class="price-tag">${money(Math.round(s.price * n.priceFactor))}</div>
+      <div class="price-tag">${money(Math.round(priceOf(s.id) * n.priceFactor))}</div>
       <a class="btn btn-ghost btn-sm" href="#/book/${s.id}?nurse=${n.id}" data-t="nurse-book-${s.id}">احجز</a></div>`).join('')}
   </div>
 
@@ -285,7 +290,7 @@ export function nurseProfile(id) {
       : `<p class="tiny">لسه مفيش تقييمات لهذا الممرض.</p>`}
   </div>
 
-  <div class="mt-3"><a class="btn btn-primary btn-block btn-lg" href="#/book/${(svcs[0] || SERVICES[0]).id}?nurse=${n.id}" data-t="nurse-book-cta">احجز مع ${esc(n.short)}</a></div>
+  <div class="mt-3"><a class="btn btn-primary btn-block btn-lg" href="#/book/${(svcs[0] || activeServices()[0] || SERVICES[0]).id}?nurse=${n.id}" data-t="nurse-book-cta">احجز مع ${esc(n.short)}</a></div>
   <p class="tiny center mt-2">${icon('lock')} رقم الترخيص محفوظ عند فريق الجودة ومش بيتعرض للعامة.</p>`;
 }
 
@@ -355,9 +360,11 @@ export function track(id) {
         <div><div class="strong">${n ? esc(n.name) : 'بنحاول نلاقي ممرض'}</div>
         <div class="tiny">${n ? stars(n.rating) + ' ' + num(n.rating) + ' · ' + arDigits(n.visits) + ' زيارة' : 'الطلب بيتبعت لأقرب الممرضين'}</div></div>
       </div>
-      ${n ? `<div class="row" style="gap:6px">
-        <a class="icon-btn" href="tel:+201000000000" aria-label="اتصال">${icon('phone')}</a>
-        <button class="icon-btn" data-act="chat" data-id="${b.id}" aria-label="رسالة" data-t="chat-btn">${icon('chat')}</button></div>` : ''}
+      <div class="row" style="gap:6px">
+        ${n ? `<button class="icon-btn" data-act="chat" data-id="${b.id}" aria-label="رسالة للممرض" data-t="chat-btn">${icon('chat')}</button>`
+          : `<button class="icon-btn" data-act="support" aria-label="كلّم الدعم" data-t="chat-btn">${icon('chat')}</button>`}
+        <button class="icon-btn" data-act="support" aria-label="الدعم" data-t="support-btn">${icon('phone')}</button>
+      </div>
     </div>
     <div class="divider"></div>
     <div class="row-between">
@@ -518,8 +525,12 @@ export function help() {
   </div>
   <div class="section-head"><h2>كلّمنا</h2></div>
   <div class="card">
-    <div class="list-row"><div class="ic">${icon('phone')}</div><div class="grow"><div class="strong">الدعم</div><div class="tiny">${esc(BRAND.supportHours)}</div></div><span class="tiny mono">${esc(BRAND.supportPhone)}</span></div>
-    <div class="list-row"><div class="ic">${icon('chat')}</div><div class="grow"><div class="strong">شات مع الدعم</div><div class="tiny">بيانات تجريبية — الشات مش متوصل بخدمة حقيقية</div></div>${icon('chevron', 'chev')}</div>
+    <button class="list-row" data-act="support" data-t="help-support"><div class="ic">${icon('chat')}</div>
+      <div class="grow" style="text-align:start"><div class="strong" style="font-size:13.5px">كلّم الدعم</div>
+      <div class="tiny">${esc(BRAND.supportHours)} · اكتب رسالتك وهنرد عليك</div></div>${icon('chevron', 'chev')}</button>
+    <button class="list-row" data-act="emergency" data-t="help-emergency"><div class="ic" style="background:#fdeceb;color:var(--red)">${icon('alert')}</div>
+      <div class="grow" style="text-align:start"><div class="strong" style="font-size:13.5px">حالة طارئة</div>
+      <div class="tiny">أرقام الطوارئ وإسعاف الإسكندرية</div></div>${icon('chevron', 'chev')}</button>
   </div>`;
 }
 
@@ -528,11 +539,14 @@ export function notifications() {
   return `
   <div class="row-between mb-2"><h1 class="h1">الإشعارات</h1><button class="btn-link" data-act="markRead" data-t="mark-read">علّم الكل كمقروء</button></div>
   <div class="stack" data-t="notif-list">
-    ${list.length ? list.map(n => `<div class="card ${n.read ? '' : 'card-flat'}" style="${n.read ? '' : 'border-color:var(--mint-100);background:var(--mint-50)'}" data-t="notif">
-      <div class="row-between"><div class="strong" style="font-size:13.5px">${esc(n.title)}</div><span class="tiny">${rel(n.at)}</span></div>
+    ${list.length ? list.map(n => {
+      const inner = `<div class="row-between"><div class="row" style="gap:8px"><span class="n-dot ${esc(n.read ? 'read' : '')}"></span><div class="strong" style="font-size:13.5px">${esc(n.title)}</div></div><span class="tiny">${rel(n.at)}</span></div>
       <p class="tiny mt-1">${esc(n.body)}</p>
-      ${n.link ? `<a class="btn-link mt-1" href="${n.link}" style="display:inline-block">افتح</a>` : ''}
-    </div>`).join('') : emptyState('bell', 'مفيش إشعارات', 'هنبلغك أول ما يبقى في حاجة.')}
+      ${n.link ? `<span class="btn-link mt-1" style="display:inline-block">افتح</span>` : ''}`;
+      return n.link
+        ? `<a class="card notif ${n.read ? '' : 'unread'}" href="${n.link}" data-t="notif">${inner}</a>`
+        : `<div class="card notif ${n.read ? '' : 'unread'}" data-t="notif">${inner}</div>`;
+    }).join('') : emptyState('bell', 'مفيش إشعارات', 'هنبلغك أول ما يبقى في حاجة.')}
   </div>`;
 }
 function rel(iso) {
