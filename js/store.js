@@ -1,0 +1,417 @@
+/* الحالة والتخزين: كل البيانات محلية في المتصفح (localStorage) — نسخة عرض تجريبية. */
+import { SERVICES, NURSES, ALL_AREAS, GOVERNORATES, PROMOS } from './data.js';
+
+const KEY = 'nurse.state.v1';
+const nowISO = () => new Date().toISOString();
+const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+const code6 = () => String(Math.floor(100000 + Math.random() * 900000));
+
+export const STATUS = {
+  searching: { ar: 'بندور على ممرض', tone: 'amber', step: 0 },
+  accepted: { ar: 'الممرض قبل الحجز', tone: 'blue', step: 1 },
+  enroute: { ar: 'الممرض في الطريق', tone: 'blue', step: 2 },
+  arrived: { ar: 'الممرض وصل', tone: 'green', step: 3 },
+  inprogress: { ar: 'الزيارة جارية', tone: 'green', step: 4 },
+  completed: { ar: 'الزيارة خلصت', tone: 'green', step: 5 },
+  cancelled: { ar: 'ملغي', tone: 'red', step: -1 }
+};
+
+export function areaOf(id) { return ALL_AREAS.find(a => a.id === id) || ALL_AREAS[0]; }
+export function serviceOf(id) { return SERVICES.find(s => s.id === id) || SERVICES[0]; }
+
+/* أسعار الخدمات وتفعيلها بييجوا من الإدارة — التعديل في الكتالوج لازم يوصل للمريض. */
+export function priceOf(id) {
+  const o = state.admin.services.find(x => x.id === id);
+  return o && typeof o.price === 'number' && o.price > 0 ? o.price : serviceOf(id).price;
+}
+export function serviceActive(id) {
+  const o = state.admin.services.find(x => x.id === id);
+  return o ? o.active !== false : true;
+}
+export function activeServices() { return SERVICES.filter(s => serviceActive(s.id)); }
+export function activePromos() { return state.admin.promos.filter(p => p.active !== false); }
+export function areaActive(id) { return state.admin.areasActive[id] !== false; }
+export function activeAreas() { return ALL_AREAS.filter(a => areaActive(a.id)); }
+export function activeGovernorates() {
+  return GOVERNORATES.map(g => ({ ...g, areas: g.areas.filter(a => areaActive(a.id)) })).filter(g => g.areas.length);
+}
+export function walletBalance() { return Math.max(0, Math.round(state.wallet || 0)); }
+export function walletHistory() {
+  state.walletLog = state.walletLog || [];
+  return [...state.walletLog].sort((a, b) => new Date(b.at) - new Date(a.at));
+}
+export function addWallet(n, note = '', bookingId = '') {
+  state.wallet = Math.max(0, Math.round((state.wallet || 0) + n));
+  state.walletLog = state.walletLog || [];
+  state.walletLog.unshift({ id: uid('wl'), at: nowISO(), kind: n >= 0 ? 'topup' : 'charge', amount: Math.round(n), note, bookingId });
+  state.walletLog = state.walletLog.slice(0, 40);
+  save();
+  return state.wallet;
+}
+
+/* قائمة الممرضين = الممرضين المعتمدين + الطلبات اللي الإدارة اعتمدتها */
+export function nursesList() {
+  const approved = state.admin.approvals
+    .filter(a => a.status === 'approved' && a.nurseId !== 'me')
+    .map(a => ({
+      id: 'ap-' + a.id, name: a.name, short: (a.name || '').replace(/^أ\.\s*/, '').split(' ')[0] || a.name,
+      gender: a.gender || 'f', exp: a.exp || 3, rating: 4.7, reviews: 0, visits: 0,
+      specialties: a.specialties && a.specialties.length ? a.specialties : ['im-injection', 'vitals'],
+      areas: a.areas && a.areas.length ? a.areas : ['smouha'], response: 12, night: false, priceFactor: 1,
+      status: 'now', color: '#0e7f78', bio: 'ممرض/ة معتمد على المنصة بعد مراجعة المستندات.', tags: ['موثّق حديثًا'],
+      fresh: true
+    }));
+  const mine = state.nurse ? [{ ...state.nurse, id: 'me', rating: state.nurse.rating || 4.8,
+    tags: state.nurse.tags || ['خبرة منزلية', 'مواعيد دقيقة'] }] : [];
+  return [...NURSES, ...mine, ...approved];
+}
+export function nurseOf(id) { return nursesList().find(n => n.id === id) || null; }
+
+export function quote({ serviceId, nurseId, areaId, mode = 'scheduled', at = null, promo = null, tip = 0 }) {
+  const svc = serviceOf(serviceId);
+  const area = areaOf(areaId);
+  const nurse = nurseId ? nurseOf(nurseId) : null;
+  const when = at ? new Date(at) : new Date();
+  const hour = when.getHours();
+  const isNight = hour >= 22 || hour < 6;
+  const base = priceOf(serviceId);
+  const areaFee = area.fee || 0;
+  const nightFee = isNight ? Math.round(base * 0.25) : 0;
+  const urgentFee = mode === 'now' ? Math.round(base * 0.15) : 0;
+  const nurseAdj = nurse ? Math.round(base * (nurse.priceFactor - 1)) : 0;
+  const subtotal = base + areaFee + nightFee + urgentFee + nurseAdj;
+  let discount = 0;
+  const p = promo ? activePromos().find(x => x.code === promo) : null;
+  if (p && subtotal >= (p.min || 0)) {
+    discount = p.type === 'pct' ? Math.min(p.max || Infinity, Math.round(subtotal * p.value / 100)) : p.value;
+  }
+  const total = Math.max(0, subtotal - discount) + (tip || 0);
+  return { base, areaFee, nightFee, urgentFee, nurseAdj, discount, tip: tip || 0, subtotal, total, isNight, commission: Math.round(total * 0.2), dur: svc.dur, promoValid: !!p && discount > 0 };
+}
+
+function seedNurse() {
+  return {
+    id: 'me', name: 'أ. مريم عبد الرحمن', short: 'مريم', gender: 'f', exp: 7, rating: 4.8, reviews: 62, visits: 148,
+    color: '#0e7f78', status: 'now', night: true, radius: 8, bio: 'ممرضة خبرة ٧ سنين في الرعاية المنزلية والكانيولا والغيار.',
+    specialties: ['im-injection', 'cannula', 'wound-dressing', 'vitals', 'postop'],
+    areas: ['smouha', 'sidi-gaber', 'cleopatra'], approved: false,
+    docs: { licence: 'pending', nationalId: 'pending', degree: 'pending', selfie: 'pending' },
+    pricing: { 'im-injection': 150, 'cannula': 250, 'wound-dressing': 200, 'vitals': 100, 'postop': 400 },
+    availability: { 0: ['09:00-14:00'], 1: ['09:00-20:00'], 2: ['09:00-20:00'], 3: ['14:00-22:00'], 4: ['09:00-20:00'], 5: ['10:00-16:00'], 6: ['00:00-08:00'] },
+    earnings: { pending: 1260, paid: 8420, thisWeek: 980, history: [
+      { id: 'p1', at: daysAgo(3), amount: 620, status: 'paid' },
+      { id: 'p2', at: daysAgo(9), amount: 480, status: 'paid' }
+    ]},
+    payouts: [{ id: 'PO-2041', at: daysAgo(1), amount: 1260, status: 'pending' }],
+    requests: []
+  };
+}
+
+function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString(); }
+function hoursFromNow(h) { const d = new Date(); d.setHours(d.getHours() + h); return d.toISOString(); }
+function atHour(dayOffset, hour) { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(hour, 0, 0, 0); return d.toISOString(); }
+
+function seedBookings() {
+  return [
+    { id: 'BK-10241', code: '482913', serviceId: 'im-injection', nurseId: 'n2', mode: 'scheduled', at: hoursFromNow(3),
+      addressId: 'a1', patient: { forSelf: true, name: 'محمد إبراهيم', age: 22, gender: 'm', notes: 'حقنة فيتامين ب١٢', allergies: 'لا' },
+      payment: 'cash', promo: null, notes: '', prescription: { name: 'روشتة-حقن.pdf', size: 148000 },
+      price: quote({ serviceId: 'im-injection', nurseId: 'n2', areaId: 'smouha' }),
+      status: 'accepted', createdAt: daysAgo(1), timeline: [
+        { k: 'created', at: daysAgo(1) }, { k: 'accepted', at: daysAgo(1) }],
+      chat: [{ by: 'nurse', text: 'أهلًا، أنا سارة. هكون عندك في الميعاد إن شاء الله.', at: daysAgo(1) }],
+      rating: null, tip: 0, vitals: null, report: null, dispute: null },
+    { id: 'BK-10240', code: '735190', serviceId: 'wound-dressing', nurseId: 'n1', mode: 'now', at: hoursFromNow(-2),
+      addressId: 'a1', patient: { forSelf: false, name: 'فاطمة إبراهيم', age: 68, gender: 'f', notes: 'جرح بعد عملية المرارة', allergies: 'بنسلين' },
+      payment: 'wallet', promo: 'NURSE10', notes: 'الجرح في البطن',
+      price: quote({ serviceId: 'wound-dressing', nurseId: 'n1', areaId: 'smouha', mode: 'now', promo: 'NURSE10' }),
+      status: 'completed', createdAt: daysAgo(2), timeline: [
+        { k: 'created', at: daysAgo(2) }, { k: 'accepted', at: daysAgo(2) }, { k: 'enroute', at: daysAgo(2) },
+        { k: 'arrived', at: daysAgo(2) }, { k: 'inprogress', at: daysAgo(2) }, { k: 'completed', at: daysAgo(2) }],
+      chat: [], rating: { stars: 5, tags: ['دقيق في الميعاد', 'نظافة عالية'], text: 'ممتازة، شكرًا.', at: daysAgo(2) },
+      tip: 20, vitals: { bpSys: 125, bpDia: 80, pulse: 78, temp: 36.8, spo2: 97, glucose: 110, notes: 'الجرح بيتحسن' },
+      report: 'تم تغيير الغيار وتنظيف الجرح، مفيش علامات التهاب. يفضل تغيير الغيار بعد ٤٨ ساعة.', dispute: null },
+    { id: 'BK-10239', code: '190274', serviceId: 'vitals', nurseId: 'n5', mode: 'scheduled', at: daysAgo(4),
+      addressId: 'a2', patient: { forSelf: false, name: 'إبراهيم السيد', age: 71, gender: 'm', notes: 'متابعة ضغط', allergies: 'لا' },
+      payment: 'cash', promo: null, notes: '', prescription: null,
+      price: quote({ serviceId: 'vitals', nurseId: 'n5', areaId: 'smouha' }),
+      status: 'completed', createdAt: daysAgo(5), timeline: [{ k: 'created', at: daysAgo(5) }, { k: 'completed', at: daysAgo(4) }],
+      chat: [], rating: null, tip: 0,
+      vitals: { bpSys: 145, bpDia: 92, pulse: 84, temp: 36.6, spo2: 96, glucose: 132, notes: 'الضغط مرتفع شوية' },
+      report: 'الضغط ١٤٥/٩٢ — يفضل متابعة مع الطبيب.', dispute: null },
+    { id: 'BK-10238', code: '662081', serviceId: 'cannula', nurseId: null, mode: 'scheduled', at: atHour(1, 10),
+      addressId: 'a1', patient: { forSelf: true, name: 'محمد إبراهيم', age: 22, gender: 'm', notes: '', allergies: 'لا' },
+      payment: 'card', promo: null, notes: '', prescription: null,
+      price: quote({ serviceId: 'cannula', areaId: 'smouha' }),
+      status: 'cancelled', createdAt: daysAgo(1), timeline: [{ k: 'created', at: daysAgo(1) }, { k: 'cancelled', at: daysAgo(1) }],
+      chat: [], rating: null, tip: 0, vitals: null, report: null, dispute: null, cancelReason: 'غيّرت رأيي' },
+    { id: 'BK-10237', code: '551702', serviceId: 'postop', nurseId: 'me', mode: 'scheduled', at: hoursFromNow(2),
+      addressId: 'a2', patient: { forSelf: false, name: 'سلمى محمود', age: 45, gender: 'f', notes: 'بعد عملية استئصال المرارة — متابعة الغيار', allergies: 'لا' },
+      payment: 'wallet', promo: null, notes: 'الشقة في الدور السابع والأسانسير شغال', prescription: { name: 'تقرير-الخروج.pdf', size: 220000 },
+      price: quote({ serviceId: 'postop', nurseId: 'me', areaId: 'sidi-gaber' }),
+      status: 'accepted', createdAt: daysAgo(1), timeline: [{ k: 'created', at: daysAgo(1) }, { k: 'accepted', at: daysAgo(1) }],
+      chat: [{ by: 'me', text: 'تمام يا فندم، هكون عندك في الميعاد.', at: daysAgo(1) }],
+      rating: null, tip: 0, vitals: null, report: null, dispute: null },
+    { id: 'BK-10236', code: '308415', serviceId: 'cannula', nurseId: null, mode: 'now', at: hoursFromNow(1),
+      addressId: 'a1', patient: { forSelf: false, name: 'إبراهيم السيد', age: 71, gender: 'm', notes: 'محتاج كانيولا لمحلول وريدى', allergies: 'لا' },
+      payment: 'cash', promo: null, notes: '', prescription: null,
+      price: quote({ serviceId: 'cannula', areaId: 'smouha', mode: 'now' }),
+      status: 'searching', createdAt: new Date().toISOString(), timeline: [{ k: 'created', at: new Date().toISOString() }],
+      chat: [], rating: null, tip: 0, vitals: null, report: null, dispute: null }
+  ];
+}
+
+function seed() {
+  return {
+    v: 1, role: 'patient', theme: 'light', areaId: 'smouha', onboarded: false, wallet: 250,
+    walletLog: [{ id: 'wl-1', at: daysAgo(6), kind: 'topup', amount: 250, note: 'رصيد ترحيبي تجريبي' }],
+    user: { name: 'محمد إبراهيم', phone: '0100 000 0000' },
+    addresses: [
+      { id: 'a1', label: 'البيت', gov: 'alex', area: 'smouha', street: 'شارع فوزي معاذ، عمارة ١٢، الدور ٣', landmark: 'جنب صيدلية العزبي', notes: 'الجرس مش شغال، كلمني' },
+      { id: 'a2', label: 'بيت العيلة', gov: 'alex', area: 'sidi-gaber', street: 'شارع مصطفى كامل، برج النور، الدور ٧', landmark: 'قريب من محطة الترام', notes: '' }
+    ],
+    family: [
+      { id: 'f1', name: 'فاطمة إبراهيم', relation: 'الوالدة', age: 68, gender: 'f', notes: 'عندها ضغط وسكر' },
+      { id: 'f2', name: 'إبراهيم السيد', relation: 'الوالد', age: 71, gender: 'm', notes: 'بياخد دواء سيولة' }
+    ],
+    bookings: seedBookings(),
+    favorites: ['n1'],
+    notifications: [
+      { id: uid('nt'), title: 'الممرض قبل حجزك', body: 'سارة فاطمة قبلت حجز الحقن — موعدك بعد ٣ ساعات.', at: daysAgo(1), read: false, kind: 'booking', link: '#/orders' },
+      { id: uid('nt'), title: 'تقرير الزيارة جاهز', body: 'تقرير زيارة الغيار لـ فاطمة إبراهيم متاح الآن.', at: daysAgo(2), read: false, kind: 'report', link: '#/orders' },
+      { id: uid('nt'), title: 'خصم على أول حجز', body: 'استخدم كود NURSE10 وخد ١٠٪ خصم.', at: daysAgo(3), read: true, kind: 'promo', link: '#/services' }
+    ],
+    nurse: seedNurse(),
+    admin: {
+      commission: 20,
+      promos: PROMOS.map(p => ({ ...p, active: true, uses: 0 })),
+      services: SERVICES.map(s => ({ id: s.id, active: true, price: s.price })),
+      areasActive: Object.fromEntries(ALL_AREAS.map(a => [a.id, true])),
+      approvals: [
+        { id: 'AP-301', name: 'أ. داليا محمود', exp: 4, specialties: ['im-injection', 'wound-dressing'], areas: ['smouha', 'sporting'], at: daysAgo(0), status: 'pending', docs: { licence: 'uploaded', nationalId: 'uploaded', degree: 'uploaded' }, note: 'ممرضة خبرة ٤ سنين — طالبة انضمام.' },
+        { id: 'AP-302', name: 'أ. عمرو سعيد', exp: 6, specialties: ['cannula', 'iv-fluid'], areas: ['dokki'], at: daysAgo(1), status: 'pending', docs: { licence: 'uploaded', nationalId: 'missing', degree: 'uploaded' }, note: 'ممرض من الجيزة — بطاقة الرقم القومي ناقصة.' },
+        { id: 'AP-303', name: 'أ. شيماء فؤاد', exp: 3, specialties: ['vitals', 'blood-sample'], areas: ['maadi'], at: daysAgo(2), status: 'pending', docs: { licence: 'uploaded', nationalId: 'uploaded', degree: 'uploaded' }, note: '' }
+      ],
+      disputes: [
+        { id: 'DS-77', bookingId: 'BK-10240', reason: 'الممرض متأخر جدًا', text: 'الممرض اتأخر ٤٠ دقيقة عن الميعاد.', at: daysAgo(1), status: 'open', amount: 200 },
+        { id: 'DS-78', bookingId: 'BK-10239', reason: 'المبلغ مختلف', text: 'دفعت أكتر من السعر اللي ظهر لي.', at: daysAgo(3), status: 'resolved', amount: 100, resolution: 'تم استرجاع ٢٠ ج.م كرصيد.' }
+      ],
+      payouts: [
+        { id: 'PO-2041', nurseId: 'me', name: 'أ. مريم عبد الرحمن', amount: 1260, at: daysAgo(1), status: 'pending' },
+        { id: 'PO-2040', nurseId: 'n1', name: 'أ. مروة عبد الرحمن', amount: 2140, at: daysAgo(2), status: 'pending' },
+        { id: 'PO-2039', nurseId: 'n3', name: 'أ. أحمد شعبان', amount: 3480, at: daysAgo(4), status: 'paid' }
+      ],
+      audit: [
+        { at: daysAgo(0), who: 'النظام', what: 'نسخة العرض التجريبية اتعملت ببيانات توضيحية.' },
+        { at: daysAgo(1), who: 'الإدارة', what: 'تم اعتماد طلب صرف PO-2039.' },
+        { at: daysAgo(2), who: 'الإدارة', what: 'تم حل الشكوى DS-78 باسترجاع ٢٠ ج.م.' }
+      ]
+    },
+    settings: { push: true, sms: true, whatsapp: false, email: false, marketing: false, twoFactor: true },
+    auditSeq: 1
+  };
+}
+
+export const state = (() => {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { const s = JSON.parse(raw); if (s && s.v === 1) return s; }
+  } catch (e) { /* بيانات تالفة: نبدأ من جديد */ }
+  const s = seed();
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  return s;
+})();
+
+if (typeof state.wallet !== 'number') state.wallet = 250;
+if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new Date().toISOString(), kind: 'topup', amount: state.wallet, note: 'رصيد ترحيبي تجريبي', bookingId: '' }];
+
+const SKEY = 'nurse.session';
+export function session() { try { return JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) { return null; } }
+export function setSession(role, email) { localStorage.setItem(SKEY, JSON.stringify({ role, email, at: new Date().toISOString() })); }
+export function clearSession() { localStorage.removeItem(SKEY); }
+
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+export function reset() { localStorage.removeItem(KEY); localStorage.removeItem(SKEY); location.hash = '#/'; location.reload(); }
+
+export function log(what, who = 'الإدارة') {
+  state.admin.audit.unshift({ at: nowISO(), who, what });
+  state.admin.audit = state.admin.audit.slice(0, 60);
+  save();
+}
+
+export function notify(title, body, kind = 'info', link = '') {
+  state.notifications.unshift({ id: uid('nt'), title, body, at: nowISO(), read: false, kind, link });
+  save();
+}
+export function unreadCount() { return state.notifications.filter(n => !n.read).length; }
+
+/* ---- تذكير قبل الزيارة ----
+   بيتبعت مرة واحدة لكل حجز قبل ميعاده بـ ٩٠ دقيقة، والأرقام كلها من ميعاد الحجز نفسه. */
+export const REMINDER_MIN = 90;
+const arNum = (n) => String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+function leftText(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 60) return 'بعد ' + arNum(m) + ' دقيقة';
+  const h = Math.floor(m / 60), r = m % 60;
+  return 'بعد ' + arNum(h) + ' ساعة' + (r ? ' و' + arNum(r) + ' دقيقة' : '');
+}
+export function dueReminders(now = Date.now()) {
+  return state.bookings.filter(b => {
+    if (!b.at || b.reminderAt) return false;
+    if (b.status === 'completed' || b.status === 'cancelled') return false;
+    const left = new Date(b.at).getTime() - now;
+    return left > 0 && left <= REMINDER_MIN * 60000;
+  });
+}
+export function runReminders(now = Date.now()) {
+  const due = dueReminders(now);
+  due.forEach(b => {
+    const left = new Date(b.at).getTime() - now;
+    const t = new Date(b.at);
+    const hh = String(t.getHours() % 12 || 12) + ':' + String(t.getMinutes()).padStart(2, '0');
+    const suffix = t.getHours() < 12 ? 'ص' : 'م';
+    b.reminderAt = nowISO();
+    notify(
+      'زيارتك ' + leftText(left),
+      serviceOf(b.serviceId).ar + ' · الساعة ' + arNum(hh) + ' ' + suffix + '. كود الزيارة ' + arNum(b.code) + '.',
+      'reminder', '#/track/' + b.id
+    );
+  });
+  if (due.length) save();
+  return due.length;
+}
+
+export function newBooking(draft) {
+  const seq = 10242 + state.bookings.length;
+  const b = {
+    id: 'BK-' + seq, code: code6(), serviceId: draft.serviceId, nurseId: draft.nurseId || null,
+    mode: draft.mode, at: draft.at, addressId: draft.addressId,
+    patient: draft.patient, payment: draft.payment, promo: draft.promo || null, notes: draft.notes || '',
+    prescription: draft.prescription || null,
+    price: quote({ serviceId: draft.serviceId, nurseId: draft.nurseId, areaId: areaOfId(draft), mode: draft.mode, at: draft.at, promo: draft.promo }),
+    status: draft.nurseId ? 'accepted' : 'searching', createdAt: nowISO(),
+    timeline: [{ k: 'created', at: nowISO() }], chat: [], rating: null, tip: 0, vitals: null, report: null, dispute: null
+  };
+  if (draft.nurseId) b.timeline.push({ k: 'accepted', at: nowISO() });
+  if (b.promo) { const p = state.admin.promos.find(x => x.code === b.promo); if (p) p.uses = (p.uses || 0) + 1; }
+  state.bookings.unshift(b);
+  notify('تم إنشاء الحجز', `حجز ${serviceOf(b.serviceId).ar} — كود الزيارة ${b.code}.`, 'booking', '#/track/' + b.id);
+  save();
+  return b;
+}
+function areaOfId(draft) {
+  const addr = state.addresses.find(a => a.id === draft.addressId);
+  return addr ? addr.area : state.areaId;
+}
+
+export function bookingById(id) { return state.bookings.find(b => b.id === id); }
+
+const FLOW = ['searching', 'accepted', 'enroute', 'arrived', 'inprogress', 'completed'];
+export function advance(id) {
+  const b = bookingById(id); if (!b) return;
+  const i = FLOW.indexOf(b.status);
+  if (i < 0 || i >= FLOW.length - 1) return;
+  b.status = FLOW[i + 1];
+  b.timeline.push({ k: b.status, at: nowISO() });
+  if (b.status === 'accepted' && !b.nurseId) b.nurseId = 'n1';
+  const msgs = {
+    accepted: ['الممرض قبل الحجز', 'الممرض قبل حجزك وهيبدأ يتحرك في الميعاد.'],
+    enroute: ['الممرض في الطريق', 'الممرض اتحرك ناحية العنوان — تقدر تتابع الوصول.'],
+    arrived: ['الممرض وصل', 'الممرض وصل الباب. قول له كود الزيارة للتأكيد.'],
+    inprogress: ['الزيارة بدأت', 'الزيارة بدأت — الممرض بيعمل الخدمة.'],
+    completed: ['الزيارة خلصت', 'الزيارة خلصت. التقرير جاهز وتقدر تقيّم الممرض.']
+  };
+  const m = msgs[b.status]; if (m) notify(m[0], m[1], 'booking', '#/track/' + b.id);
+  if (b.status === 'completed') {
+    b.report = b.report || 'تمت الزيارة بنجاح. العلامات الحيوية في المدى الطبيعي، وتم تسجيل الملاحظات في التقرير.';
+    state.nurse.earnings.pending += Math.round(b.price.total * 0.8);
+  }
+  save();
+}
+
+/* تأجيل الموعد: بيحسب السعر تاني (الزيارة الليلية بتغيّر الإجمالي) ويسجّل الحدث */
+export function rescheduleBooking(id, at, label) {
+  const b = bookingById(id);
+  if (!b) return null;
+  const addr = state.addresses.find(a => a.id === b.addressId);
+  const q = quote({ serviceId: b.serviceId, nurseId: b.nurseId, areaId: addr ? addr.area : state.areaId, mode: b.mode, at, promo: b.promo });
+  b.at = at;
+  b.price = q;
+  b.timeline.push({ k: 'rescheduled', at: nowISO() });
+  notify('تم تأجيل الموعد', `الحجز ${b.id} بقى ${label || ''}`.trim() + '. الممرض هيتواصل معاك لو في تعارض.', 'booking', '#/track/' + b.id);
+  log(`تأجيل الحجز ${b.id} إلى ${label || at}`, 'المريض');
+  save();
+  return q;
+}
+
+export function cancelBooking(id, reason) {
+  const b = bookingById(id); if (!b) return;
+  b.status = 'cancelled'; b.cancelReason = reason; b.timeline.push({ k: 'cancelled', at: nowISO() });
+  notify('تم إلغاء الحجز', `الحجز ${b.id} اتلغى. السبب: ${reason}.`, 'booking', '#/orders');
+  save();
+}
+
+export function rateBooking(id, { stars, tags, text, tip }) {
+  const b = bookingById(id); if (!b) return;
+  b.rating = { stars, tags, text, at: nowISO() };
+  b.tip = tip || 0;
+  b.price = { ...b.price, tip: tip || 0, total: b.price.total + (tip || 0) };
+  save();
+}
+
+export function addAddress(a) {
+  const id = uid('a');
+  state.addresses.push({ id, ...a });
+  save(); return id;
+}
+export function removeAddress(id) { state.addresses = state.addresses.filter(a => a.id !== id); save(); }
+export function addFamily(f) { state.family.push({ id: uid('f'), ...f }); save(); }
+export function removeFamily(id) { state.family = state.family.filter(f => f.id !== id); save(); }
+export function toggleFav(nurseId) {
+  const i = state.favorites.indexOf(nurseId);
+  if (i >= 0) state.favorites.splice(i, 1); else state.favorites.push(nurseId);
+  save(); return state.favorites.includes(nurseId);
+}
+export function markAllRead() { state.notifications.forEach(n => n.read = true); save(); }
+export function markReadOne(id) { const n = state.notifications.find(x => x.id === id); if (n) { n.read = true; save(); } }
+
+/* رسالة للدعم: بتتسجل في الإشعارات وسجل العمليات (نسخة تجريبية بدون سيرفر) */
+export function supportMessage(text) {
+  const id = uid('sp');
+  state.support = state.support || [];
+  state.support.unshift({ id, text, at: nowISO(), status: 'received' });
+  notify('وصلت رسالتك للدعم', 'هيرد عليك فريق الدعم على ' + state.user.phone + ' خلال ساعة عمل.', 'support', '');
+  log('رسالة دعم جديدة من ' + state.user.name, 'الدعم');
+  save();
+  return id;
+}
+
+/* ---- nurse side ---- */
+export function nurseAccept(id) { const b = bookingById(id); if (b) { b.nurseId = 'me'; save(); } advance(id); log(`الممرض قبل الحجز ${id}`, 'الممرض'); }
+export function nurseDecline(id) {
+  const b = bookingById(id); if (!b) return;
+  b.status = 'searching'; b.nurseId = null; b.timeline.push({ k: 'declined', at: nowISO() });
+  notify('الممرض اعتذر', 'بنحاول نلاقي ممرض تاني لحجزك.', 'booking', '#/track/' + id);
+  save();
+}
+export function completeVisit(id, vitals, report) {
+  const b = bookingById(id); if (!b) return;
+  b.vitals = vitals; b.report = report;
+  while (b.status !== 'completed') advance(id);
+  save();
+}
+export function approvedNurseExists(name) {
+  return state.admin.approvals.some(a => a.status === 'approved' && a.name === name);
+}
+
+export function requestPayout() {
+  const n = state.nurse;
+  if (n.earnings.pending < 100) return false;
+  const po = { id: 'PO-' + (2042 + n.payouts.length), at: nowISO(), amount: n.earnings.pending, status: 'pending' };
+  n.payouts.unshift(po);
+  state.admin.payouts.unshift({ ...po, nurseId: 'me', name: n.name });
+  n.earnings.pending = 0;
+  notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${po.amount} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings');
+  log(`طلب صرف جديد ${po.id} من ${n.name}`, 'الممرض');
+  save(); return true;
+}
