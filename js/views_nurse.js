@@ -1,0 +1,302 @@
+/* شاشات الممرض: لوحة التحكم، الطلبات، الجدول، الزيارة، الأرباح، الملف، الأسعار، التغطية، المستندات. */
+import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, GOVERNORATES } from './data.js';
+import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf } from './store.js';
+import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, confirmSheet } from './ui.js';
+import { humanLeft } from './app.js';
+
+const me = () => state.nurse;
+const myVisits = () => state.bookings.filter(b => b.nurseId === 'me' && b.status !== 'cancelled');
+const inbox = () => state.bookings.filter(b => b.status === 'searching');
+
+export function nurseHome() {
+  const n = me();
+  const today = myVisits().filter(b => new Date(b.at).toDateString() === new Date().toDateString());
+  const pending = inbox().length;
+  return `
+  <div class="card card-pad-lg mb-2">
+    <div class="row">
+      ${avatar({ ...n, name: n.name, short: n.short, status: n.status === 'now' ? 'now' : '' }, 'avatar-lg')}
+      <div class="grow"><div class="tiny">لوحة الممرض</div><h1 class="h2" data-t="nurse-title">${esc(n.name)}</h1>
+        <div class="verified">${icon('badge')} ${n.approved ? 'موثّق' : 'قيد المراجعة'}</div></div>
+    </div>
+    <div class="row-between mt-2" style="background:var(--mint-50);padding:10px 12px;border-radius:14px">
+      <div><div class="strong" style="font-size:13.5px">${n.status === 'now' ? 'متاح لاستقبال الطلبات' : 'مش متاح دلوقتي'}</div>
+        <div class="tiny">${n.status === 'now' ? 'الطلبات بتوصلك على طول' : 'مش هتوصلك طلبات جديدة'}</div></div>
+      <button class="switch" role="switch" aria-checked="${n.status === 'now'}" data-act="nurseStatus" data-t="nurse-status-switch" aria-label="حالة التوفر"></button>
+    </div>
+  </div>
+
+  <div class="grid grid-2 mb-2">
+    <div class="kpi"><div class="k">طلبات جديدة</div><div class="v" data-t="kpi-requests">${arDigits(pending)}</div><div class="d amber">${pending ? 'مستنية ردك' : 'مفيش طلبات'}</div></div>
+    <div class="kpi"><div class="k">زيارات النهاردة</div><div class="v" data-t="kpi-today">${arDigits(today.length)}</div><div class="d">${today.length ? fmtTime(today[0].at) : 'مفيش زيارات'}</div></div>
+    <div class="kpi"><div class="k">أرباح معلّقة</div><div class="v" data-t="kpi-pending-money">${money(n.earnings.pending)}</div><div class="d teal">بعد عمولة المنصة</div></div>
+    <div class="kpi"><div class="k">تقييمك</div><div class="v">${num(n.rating)}</div><div class="d">${stars(n.rating)} ${arDigits(n.reviews)} تقييم</div></div>
+  </div>
+
+  ${weekSummary()}
+
+  ${nextVisit()}
+
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    <a class="btn btn-primary btn-sm" href="#/nurse/requests" data-t="go-requests">${icon('bell')} الطلبات (${arDigits(pending)})</a>
+    <a class="btn btn-outline btn-sm" href="#/nurse/schedule" data-t="go-schedule">${icon('calendar')} الجدول</a>
+    <a class="btn btn-outline btn-sm" href="#/nurse/earnings" data-t="go-earnings">${icon('wallet')} الأرباح</a>
+  </div>
+
+  <div class="section-head"><h2>زيارات النهاردة</h2><a class="link-more" href="#/nurse/schedule">الجدول</a></div>
+  <div class="stack">
+    ${today.length ? today.map(b => visitCard(b)).join('') : `<div class="card"><div class="empty" style="padding:16px"><div class="ic">${icon('calendar')}</div><h3>مفيش زيارات النهاردة</h3><p>${pending ? 'في طلبات مستنية ردك.' : 'استقبل طلبات أو ظبط جدولك.'}</p></div></div>`}
+  </div>
+
+  <div class="section-head"><h2>ملفك</h2></div>
+  <div class="card">
+    ${[['#/nurse/profile', 'user', 'الملف الشخصي', 'الاسم، النبذة، الخبرة'],
+       ['#/nurse/pricing', 'money', 'أسعار الخدمات', `${arDigits(Object.keys(n.pricing).length)} خدمة`],
+       ['#/nurse/coverage', 'pin', 'مناطق التغطية', `${arDigits(n.areas.length)} منطقة · نطاق ${arDigits(n.radius)} كم`],
+       ['#/nurse/docs', 'doc', 'المستندات والتوثيق', n.approved ? 'مكتمل' : 'ناقص خطوات']].map(([h, ic, t, s]) => `
+      <a class="list-row" href="${h}" data-t="nurse-${ic}"><div class="ic">${icon(ic)}</div><div class="grow"><div class="strong" style="font-size:13.5px">${t}</div><div class="tiny">${s}</div></div>${icon('chevron', 'chev')}</a>`).join('')}
+  </div>`;
+}
+
+/* ملخص الأسبوع: كله محسوب من زيارات الممرض نفسها — مفيش أرقام ثابتة */
+function weekSummary() {
+  const since = Date.now() - 7 * 86400000;
+  const done = state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed' && new Date(b.at).getTime() >= since);
+  const share = (100 - (state.admin.commission || 20)) / 100;
+  const earned = done.reduce((t, b) => t + Math.round((b.price.total || 0) * share), 0);
+  const rated = done.filter(b => b.rating && b.rating.stars);
+  const avg = rated.length ? rated.reduce((t, b) => t + b.rating.stars, 0) / rated.length : null;
+  const people = new Set(done.map(b => b.patient.name)).size;
+  const names = ['أحد', 'اتنين', 'تلات', 'أربع', 'خميس', 'جمعة', 'سبت'];
+  const days = [...Array(7)].map((_, i) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i));
+    const n = done.filter(b => { const x = new Date(b.at); x.setHours(0, 0, 0, 0); return x.getTime() === d.getTime(); }).length;
+    return { label: names[d.getDay()], n, today: i === 6 };
+  });
+  const max = Math.max(1, ...days.map(d => d.n));
+  return `<div class="card mb-2" data-t="week-summary">
+    <div class="row-between mb-2"><div><div class="tiny">آخر ٧ أيام</div><h2 class="h2">ملخص أسبوعك</h2></div>
+      <a class="link-more" href="#/nurse/earnings" data-t="week-earnings-link">الأرباح</a></div>
+    <div class="grid grid-3">
+      <div class="kpi"><div class="k">زيارات مكتملة</div><div class="v" data-t="week-visits">${arDigits(done.length)}</div><div class="d">${done.length ? arDigits(people) + ' مريض' : 'لسه مفيش'}</div></div>
+      <div class="kpi"><div class="k">صافي الأرباح</div><div class="v" data-t="week-earned">${money(earned)}</div><div class="d teal">بعد العمولة</div></div>
+      <div class="kpi"><div class="k">متوسط التقييم</div><div class="v" data-t="week-rating">${avg ? num(Math.round(avg * 10) / 10) : '—'}</div><div class="d">${rated.length ? arDigits(rated.length) + ' تقييم' : 'من غير تقييم'}</div></div>
+    </div>
+    ${done.length ? `<div class="wk-chart mt-2" data-t="week-chart" role="img" aria-label="زيارات آخر ٧ أيام">
+      ${days.map(d => `<div class="wk-col"><div class="wk-bar-wrap"><span class="wk-bar${d.n ? '' : ' zero'}${d.today ? ' today' : ''}" style="height:${d.n ? Math.max(12, Math.round(d.n / max * 100)) : 4}%"></span></div>
+        <span class="wk-lbl${d.today ? ' today' : ''}">${d.label}</span><span class="wk-n">${d.n ? arDigits(d.n) : ''}</span></div>`).join('')}
+    </div>` : `<p class="tiny mt-2">لسه مفيش زيارات مكتملة الأسبوع ده — أول ما تخلّص زيارة هتلاقي أرقامها هنا.</p>`}
+  </div>`;
+}
+
+function nextVisit() {
+  const up = myVisits()
+    .filter(b => new Date(b.at).getTime() > Date.now() - 30 * 60000 && b.status !== 'completed')
+    .sort((a, b) => new Date(a.at) - new Date(b.at))[0];
+  if (!up) return '';
+  const s = serviceOf(up.serviceId);
+  const left = new Date(up.at).getTime() - Date.now();
+  return `<div class="card mb-2" data-t="next-visit" style="border-color:var(--mint-100);background:linear-gradient(180deg,var(--mint-50),var(--card))">
+    <div class="row-between"><div class="row"><div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
+      <div><div class="tiny">زيارتك الجاية</div><div class="strong">${esc(s.ar)} · ${esc(up.patient.name)}</div>
+      <div class="tiny">${fmtTime(up.at)} · ${esc((state.addresses.find(a => a.id === up.addressId) || {}).street || '')}</div></div></div>
+      <span class="badge badge-green" data-countdown="${up.at}" data-t="countdown">${humanLeft(left)}</span></div>
+    <a class="btn btn-primary btn-sm btn-block mt-2" href="#/nurse/visit/${up.id}" data-t="open-next-visit">افتح الزيارة</a>
+  </div>`;
+}
+
+function visitCard(b) {
+  const s = serviceOf(b.serviceId);
+  return `<div class="card" data-t="visit-${b.id}">
+    <div class="row-between"><div class="row"><div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
+      <div><div class="strong">${esc(s.ar)}</div><div class="tiny">${fmtTime(b.at)} · ${esc(b.patient.name)}</div></div></div>
+      <span class="badge badge-${STATUS[b.status].tone}">${STATUS[b.status].ar}</span></div>
+    <div class="tiny mt-2">${icon('pin')} ${esc(b.addressId ? (state.addresses.find(a => a.id === b.addressId) || {}).street || 'العنوان' : 'العنوان')}</div>
+    <div class="row mt-2" style="gap:8px">
+      <a class="btn btn-ghost btn-sm" href="#/nurse/visit/${b.id}" data-t="open-visit-${b.id}">افتح الزيارة</a>
+      <button class="btn btn-outline btn-sm" data-act="patientChat" data-id="${b.id}" data-t="msg-${b.id}">${icon('chat')} راسل المريض</button>
+    </div></div>`;
+}
+
+export function nurseRequests() {
+  const list = inbox();
+  return `
+  <h1 class="h1 mb-2">طلبات جديدة</h1>
+  ${!me().approved ? `<div class="banner banner-warn mb-2">${icon('alert')}<span>حسابك لسه تحت المراجعة. تقدر تجرّب الطلبات في النسخة التجريبية، لكن الاستقبال الحقيقي بيبدأ بعد الموافقة.</span></div>` : ''}
+  <div class="stack" data-t="requests-list">
+    ${list.length ? list.map(b => {
+      const s = serviceOf(b.serviceId); const area = ALL_AREAS.find(a => a.id === (state.addresses.find(x => x.id === b.addressId) || {}).area);
+      return `<div class="card" data-t="request-${b.id}">
+        <div class="row-between"><div class="strong">${esc(s.ar)}</div><span class="badge badge-amber">${fmtTime(b.at)}</span></div>
+        <div class="tiny mt-1">${esc(area ? area.ar : '')} · ${esc(b.patient.name)} · ${arDigits(b.patient.age)} سنة</div>
+        ${b.patient.notes ? `<div class="pin-note mt-1">${icon('info')} ${esc(b.patient.notes)}</div>` : ''}
+        <div class="row-between mt-2"><span class="price-tag">${money(b.price.total)}</span>
+          <div class="row" style="gap:6px">
+            <button class="btn btn-outline btn-sm" data-act="declineRequest" data-id="${b.id}" data-t="decline-${b.id}">اعتذر</button>
+            <button class="btn btn-primary btn-sm" data-act="acceptRequest" data-id="${b.id}" data-t="accept-${b.id}">اقبل الطلب</button>
+          </div></div></div>`;
+    }).join('') : emptyState('bell', 'مفيش طلبات جديدة', 'الطلبات اللي في منطقتك هتظهر هنا.')}
+  </div>`;
+}
+
+export function nurseSchedule() {
+  const list = myVisits().sort((a, b) => new Date(a.at) - new Date(b.at));
+  const groups = {};
+  list.forEach(b => { const k = new Date(b.at).toDateString(); (groups[k] = groups[k] || []).push(b); });
+  return `
+  <h1 class="h1 mb-2">الجدول</h1>
+  <div class="stack">
+    ${Object.keys(groups).length ? Object.keys(groups).map(k => `
+      <div><div class="label mb-1">${fmtDate(groups[k][0].at)}</div>
+        <div class="stack">${groups[k].map(b => visitCard(b)).join('')}</div></div>`).join('')
+      : emptyState('calendar', 'الجدول فاضي', 'لما تقبل طلبات هتظهر هنا.')}
+  </div>`;
+}
+
+export function nurseVisit(id) {
+  const b = bookingById(id);
+  if (!b) return emptyState('alert', 'الزيارة مش موجودة', '', '');
+  const s = serviceOf(b.serviceId);
+  const v = b.vitals || {};
+  const done = b.status === 'completed';
+  return `
+  <a class="btn-link mb-2" href="#/nurse/schedule" style="display:inline-block">→ الجدول</a>
+  <div class="card mb-2">
+    <div class="row-between"><div class="strong">${esc(s.ar)}</div><span class="badge badge-${STATUS[b.status].tone}" data-t="visit-status">${STATUS[b.status].ar}</span></div>
+    <div class="tiny mt-1">${fmtDate(b.at)} · ${fmtTime(b.at)} · ${esc(b.patient.name)} · ${arDigits(b.patient.age)} سنة</div>
+    <div class="tiny">${icon('pin')} ${esc((state.addresses.find(a => a.id === b.addressId) || {}).street || '')}</div>
+    ${b.patient.allergies ? `<div class="banner banner-danger mt-2">${icon('alert')}<span>حساسية: ${esc(b.patient.allergies)}</span></div>` : ''}
+    ${b.patient.notes ? `<div class="banner banner-info mt-2">${icon('info')}<span>${esc(b.patient.notes)}</span></div>` : ''}
+    <div class="row-between mt-2"><span class="tiny">كود الزيارة</span><span class="strong mono">${arDigits(b.code)}</span></div>
+  </div>
+  <div class="card mb-2">
+    <div class="strong mb-2">العلامات الحيوية</div>
+    <div class="grid grid-2">
+      <div class="field"><label class="label">الضغط (انقباضي)</label><input class="input" type="number" data-vital="bpSys" data-t="v-bpSys" value="${v.bpSys ?? ''}" ${done ? 'disabled' : ''}></div>
+      <div class="field"><label class="label">الضغط (انبساطي)</label><input class="input" type="number" data-vital="bpDia" data-t="v-bpDia" value="${v.bpDia ?? ''}" ${done ? 'disabled' : ''}></div>
+      <div class="field"><label class="label">النبض</label><input class="input" type="number" data-vital="pulse" data-t="v-pulse" value="${v.pulse ?? ''}" ${done ? 'disabled' : ''}></div>
+      <div class="field"><label class="label">الحرارة</label><input class="input" type="number" step="0.1" data-vital="temp" data-t="v-temp" value="${v.temp ?? ''}" ${done ? 'disabled' : ''}></div>
+      <div class="field"><label class="label">نسبة الأكسجين في الدم</label><input class="input" type="number" data-vital="spo2" data-t="v-spo2" value="${v.spo2 ?? ''}" ${done ? 'disabled' : ''}></div>
+      <div class="field"><label class="label">السكر</label><input class="input" type="number" data-vital="glucose" data-t="v-glucose" value="${v.glucose ?? ''}" ${done ? 'disabled' : ''}></div>
+    </div>
+    <div class="field"><label class="label">ملاحظات الزيارة</label>
+      <textarea class="textarea" data-t="v-notes" ${done ? 'disabled' : ''}>${esc(v.notes || b.report || '')}</textarea></div>
+    ${done ? `<div class="banner banner-info">${icon('check')}<span>الزيارة مكتملة والتقرير محفوظ.</span></div>`
+      : `${b.status === 'accepted' ? `<button class="btn btn-primary btn-block mb-1" data-act="nurseEnroute" data-id="${b.id}" data-t="nurse-enroute">${icon('pin')} أنا في الطريق للمريض</button>` : ''}
+         <div class="row"><button class="btn btn-outline grow" data-act="visitProgress" data-id="${b.id}" data-t="visit-progress">تحديث الحالة</button>
+         <button class="btn btn-primary grow" data-act="finishVisit" data-id="${b.id}" data-t="finish-visit">إنهاء الزيارة</button></div>`}
+  </div>
+  ${b.chat && b.chat.length ? `<div class="card"><div class="strong mb-1">محادثة المريض</div>${b.chat.map(m => `<p class="tiny">${esc(m.text)}</p>`).join('')}</div>` : ''}`;
+}
+
+export function nurseEarnings() {
+  const n = me();
+  const rows = n.earnings.history || [];
+  return `
+  <h1 class="h1 mb-2">الأرباح</h1>
+  <div class="card card-pad-lg mb-2">
+    <div class="tiny">رصيد قابل للصرف</div>
+    <div class="strong" style="font-size:30px" data-t="balance">${money(n.earnings.pending)}</div>
+    <div class="tiny">بعد خصم عمولة المنصة (${arDigits(state.admin.commission)}٪)</div>
+    <button class="btn btn-primary btn-block mt-2" data-act="payout" data-t="request-payout" ${n.earnings.pending < 100 ? 'aria-disabled="true"' : ''}>طلب صرف</button>
+    <p class="tiny center mt-1">الحد الأدنى للصرف ١٠٠ ج.م — الطلب بيتحول للتحويل خلال ٣ أيام عمل.</p>
+  </div>
+  <div class="grid grid-2 mb-2">
+    <div class="kpi"><div class="k">إجمالي مدفوع</div><div class="v">${money(n.earnings.paid)}</div></div>
+    <div class="kpi"><div class="k">أرباح الأسبوع</div><div class="v">${money(n.earnings.thisWeek)}</div></div>
+  </div>
+  <div class="section-head"><h2>طلبات الصرف</h2></div>
+  <div class="card mb-2">
+    ${n.payouts.length ? n.payouts.map(p => `<div class="list-row"><div class="ic">${icon('wallet')}</div>
+      <div class="grow"><div class="strong" style="font-size:13px">${esc(p.id)}</div><div class="tiny">${fmtDate(p.at)}</div></div>
+      <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : 'تحت المراجعة'}</span></div></div>`).join('') : '<p class="tiny">مفيش طلبات صرف.</p>'}
+  </div>
+  <div class="section-head"><h2>سجل الأرباح</h2></div>
+  <div class="card">
+    ${rows.length ? rows.map(r => `<div class="list-row"><div class="ic">${icon('money')}</div><div class="grow"><div class="strong" style="font-size:13px">صرف</div><div class="tiny">${fmtDate(r.at)}</div></div><div class="strong">${money(r.amount)}</div></div>`).join('') : '<p class="tiny">لسه مفيش سجل.</p>'}
+  </div>`;
+}
+
+export function nurseProfile() {
+  const n = me();
+  return `
+  <h1 class="h1 mb-2">الملف الشخصي</h1>
+  <div class="card">
+    <div class="row mb-2">${avatar({ ...n, status: 'now' }, 'avatar-lg')}
+      <div><div class="strong">${esc(n.name)}</div><div class="tiny">${arDigits(n.exp)} سنة خبرة · ${arDigits(n.visits)} زيارة</div></div></div>
+    <div class="field"><label class="label" for="n-name">الاسم كما يظهر للمرضى</label>
+      <input class="input" id="n-name" data-t="nurse-name-input" value="${esc(n.name)}" data-nurse="name"></div>
+    <div class="field"><label class="label" for="n-exp">سنين الخبرة</label>
+      <input class="input" id="n-exp" type="number" data-t="nurse-exp-input" value="${n.exp}" data-nurse="exp"></div>
+    <div class="field"><label class="label" for="n-bio">نبذة</label>
+      <textarea class="textarea" id="n-bio" data-t="nurse-bio-input" data-nurse="bio">${esc(n.bio)}</textarea></div>
+    <div class="field"><label class="label" for="n-radius">نطاق التغطية (كم)</label>
+      <input class="input" id="n-radius" type="number" min="1" max="40" data-t="nurse-radius-input" value="${n.radius}" data-nurse="radius"></div>
+    <div class="row-between" style="padding:8px 0"><div><div class="strong" style="font-size:13.5px">متاح في الليل</div><div class="tiny">زيارات بين ١٠ مساءً و٦ صباحًا</div></div>
+      <button class="switch" role="switch" aria-checked="${n.night}" data-act="nurseNight" data-t="nurse-night-switch" aria-label="متاح بالليل"></button></div>
+    <button class="btn btn-primary btn-block mt-2" data-act="saveNurseProfile" data-t="save-nurse-profile">حفظ</button>
+  </div>`;
+}
+
+export function nursePricing() {
+  const n = me();
+  return `
+  <h1 class="h1 mb-2">أسعار الخدمات</h1>
+  <p class="sub mb-2">حدد سعرك لكل خدمة. المنصة بتاخد عمولة ${arDigits(state.admin.commission)}٪ من كل زيارة.</p>
+  <div class="card">
+    ${Object.keys(n.pricing).map(id => {
+      const s = serviceOf(id);
+      return `<div class="list-row"><div class="ic">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
+        <div class="grow"><div class="strong" style="font-size:13px">${esc(s.ar)}</div><div class="tiny">السعر المعروض للمرضى ${money(priceOf(id))}</div></div>
+        <input class="input" style="width:100px;min-height:40px" type="number" value="${n.pricing[id]}" data-price="${id}" data-t="price-${id}"></div>`;
+    }).join('')}
+    <button class="btn btn-primary btn-block mt-2" data-act="savePrices" data-t="save-prices">حفظ الأسعار</button>
+  </div>`;
+}
+
+export function nurseCoverage() {
+  const n = me();
+  return `
+  <h1 class="h1 mb-2">مناطق التغطية</h1>
+  <p class="sub mb-2">اختار المناطق اللي تقدر توصلها في الوقت.</p>
+  ${GOVERNORATES.map(g => `<div class="card mb-2"><div class="label mb-1">${esc(g.ar)}</div>
+    <div class="row wrap" style="gap:6px">${g.areas.map(a => `<button class="chip chip-sm ${n.areas.includes(a.id) ? 'active' : ''}" data-act="toggleArea" data-id="${a.id}" data-t="cov-${a.id}">${esc(a.ar)}</button>`).join('')}</div></div>`).join('')}
+  <button class="btn btn-primary btn-block" data-act="saveCoverage" data-t="save-coverage">حفظ المناطق</button>`;
+}
+
+export function nurseDocs() {
+  const n = me();
+  const items = [['licence', 'كارنيه التمريض', 'صورة الكارنيه سارية'], ['nationalId', 'بطاقة الرقم القومي', 'وش وضهر'], ['degree', 'شهادة التخرج', 'بكالوريوس أو دبلوم تمريض'], ['selfie', 'صورة شخصية', 'صورة واضحة للوجه']];
+  const allOk = items.every(([k]) => n.docs[k] === 'uploaded');
+  return `
+  <h1 class="h1 mb-2">المستندات والتوثيق</h1>
+  <div class="banner ${n.approved ? 'banner-info' : 'banner-warn'} mb-2">${icon(n.approved ? 'check' : 'alert')}
+    <span>${n.approved ? 'حسابك موثّق ومقبول على المنصة.' : 'حسابك قيد المراجعة — فريق الجودة بيراجع المستندات قبل تفعيل الحساب.'}</span></div>
+  <div class="card">
+    ${items.map(([k, t, sub]) => `<div class="list-row"><div class="ic">${icon('doc')}</div>
+      <div class="grow"><div class="strong" style="font-size:13px">${t}</div><div class="tiny">${sub}</div></div>
+      ${n.docs[k] === 'uploaded' ? '<span class="badge badge-green">مرفوع</span>' : `<button class="btn btn-outline btn-sm" data-act="uploadDoc" data-k="${k}" data-t="upload-${k}">ارفع</button>`}</div>`).join('')}
+    <div class="banner banner-info mt-2">${icon('lock')}<span>المستندات بتتراجع من فريق الجودة، ورقم الترخيص مش بيتعرض للعامة.</span></div>
+    <button class="btn btn-primary btn-block mt-2" data-act="submitDocs" data-t="submit-docs" ${allOk ? '' : 'aria-disabled="true"'}>إرسال للمراجعة</button>
+  </div>`;
+}
+
+export function joinForm() {
+  return `
+  <h1 class="h1 mb-1">انضم كممرض</h1>
+  <p class="sub mb-2">سجّل بياناتك، وفريق الجودة هيراجع المستندات ويتواصل معاك.</p>
+  <div class="card">
+    <div class="field"><label class="label" for="j-name">الاسم <span class="req">*</span></label>
+      <input class="input" id="j-name" data-t="join-name" placeholder="الاسم بالكامل" data-join="name"></div>
+    <div class="field"><label class="label" for="j-phone">الموبايل <span class="req">*</span></label>
+      <input class="input" id="j-phone" type="tel" data-t="join-phone" placeholder="01xxxxxxxxx" data-join="phone"></div>
+    <div class="field"><label class="label" for="j-exp">سنين الخبرة</label>
+      <input class="input" id="j-exp" type="number" min="0" max="50" data-t="join-exp" value="3" data-join="exp"></div>
+    <div class="field"><label class="label">التخصصات</label>
+      <div class="row wrap" style="gap:6px">${SERVICES.slice(0, 8).map(s => `<button class="chip chip-sm" data-act="joinSpec" data-id="${s.id}" data-t="jspec-${s.id}">${esc(s.ar)}</button>`).join('')}</div></div>
+    <div class="field"><label class="label">مناطق التغطية</label>
+      <div class="row wrap" style="gap:6px">${ALL_AREAS.slice(0, 10).map(a => `<button class="chip chip-sm" data-act="joinArea" data-id="${a.id}" data-t="jarea-${a.id}">${esc(a.ar)}</button>`).join('')}</div></div>
+    <div class="banner banner-info">${icon('info')}<span>رقم الترخيص بيتطلب بعد المراجعة الأولية في نسخة الإنتاج. النسخة التجريبية مش بتطلب أرقام حقيقية.</span></div>
+    <button class="btn btn-primary btn-block mt-2" data-act="submitJoin" data-t="submit-join">إرسال الطلب</button>
+  </div>`;
+}
