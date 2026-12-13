@@ -1,6 +1,6 @@
 /* لوحة الإدارة: نظرة عامة، الموافقات، الحجوزات، الشكاوى، المدفوعات، الكتالوج، العروض، التقارير. */
 import { SERVICES, NURSES, ALL_AREAS, GOVERNORATES, CATEGORIES, PROMOS } from './data.js';
-import { state, save, serviceOf, nurseOf, log, notify, quote, STATUS } from './store.js';
+import { state, save, serviceOf, nurseOf, log, notify, quote, STATUS, nursesList, priceOf, serviceActive } from './store.js';
 import { icon, esc, money, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, closeSheet } from './ui.js';
 
 const revenue = () => state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + b.price.total, 0);
@@ -18,7 +18,7 @@ export function adminHome() {
   <div class="grid grid-2 mb-2">
     <div class="kpi"><div class="k">إجمالي الحجوزات</div><div class="v" data-t="kpi-bookings">${arDigits(state.bookings.length)}</div><div class="d">${arDigits(active)} جارية</div></div>
     <div class="kpi"><div class="k">إيراد الزيارات المكتملة</div><div class="v" data-t="kpi-revenue">${money(revenue())}</div><div class="d teal">عمولة ${arDigits(state.admin.commission)}٪ = ${money(commission())}</div></div>
-    <div class="kpi"><div class="k">ممرضين على المنصة</div><div class="v">${arDigits(NURSES.length + 1)}</div><div class="d">${arDigits(pendingAp)} طلب انضمام</div></div>
+    <div class="kpi"><div class="k">ممرضين على المنصة</div><div class="v">${arDigits(nursesList().length)}</div><div class="d">${arDigits(pendingAp)} طلب انضمام</div></div>
     <div class="kpi"><div class="k">شكاوى مفتوحة</div><div class="v" data-t="kpi-disputes">${arDigits(openDisputes)}</div><div class="d">${arDigits(pendingPayouts.length)} طلب صرف</div></div>
   </div>
 
@@ -66,7 +66,7 @@ export function adminBookings() {
   <a class="btn-link mb-2" href="#/admin" style="display:inline-block">→ الإدارة</a>
   <h1 class="h1 mb-2">الحجوزات</h1>
   <div class="input-icon mb-2">${icon('search')}<input class="input" data-t="admin-search" placeholder="ابحث برقم الحجز أو اسم المريض" value="${esc(q)}" data-admin-q></div>
-  <div class="hstack mb-2">
+  <div class="chips mb-2">
     ${[['all', 'الكل'], ['searching', 'بندور'], ['accepted', 'مقبول'], ['inprogress', 'جارية'], ['completed', 'مكتملة'], ['cancelled', 'ملغاة']].map(([v, t]) => `<button class="chip chip-sm ${st === v ? 'active' : ''}" data-act="adminFilter" data-v="${v}" data-t="af-${v}">${t}</button>`).join('')}
   </div>
   <div class="table-wrap">
@@ -115,11 +115,12 @@ export function adminCatalogue() {
     ${state.admin.services.map(s => {
       const svc = serviceOf(s.id);
       return `<div class="list-row" data-t="cat-${s.id}"><div class="ic">${icon(CATEGORIES.find(c => c.id === svc.cat).icon)}</div>
-        <div class="grow"><div class="strong" style="font-size:13px">${esc(svc.ar)}</div><div class="tiny">${s.active ? 'مفعّلة' : 'موقوفة'}</div></div>
+        <div class="grow"><div class="strong" style="font-size:13px">${esc(svc.ar)}</div><div class="tiny">${s.active ? 'ظاهرة للمرضى' : 'موقوفة — مش بتظهر للمرضى'}</div></div>
         <input class="input" style="width:96px;min-height:38px" type="number" value="${s.price}" data-cat-price="${s.id}" data-t="catprice-${s.id}">
         <button class="switch" role="switch" aria-checked="${s.active}" data-act="toggleService" data-id="${s.id}" data-t="toggle-${s.id}" aria-label="تفعيل ${esc(svc.ar)}"></button></div>`;
     }).join('')}
     <button class="btn btn-primary btn-block mt-2" data-act="saveCatalogue" data-t="save-catalogue">حفظ الأسعار</button>
+    <p class="tiny center mt-1">السعر اللي بتحفظه هنا هو اللي المريض بيشوفه ويحجز بيه.</p>
   </div>`;
 }
 
@@ -131,7 +132,7 @@ export function adminPromos() {
     ${state.admin.promos.map(p => `<div class="card" data-t="promo-${p.code}">
       <div class="row-between"><div><div class="strong mono">${esc(p.code)}</div><div class="tiny">${esc(p.ar)}</div></div>
         <button class="switch" role="switch" aria-checked="${p.active}" data-act="togglePromo" data-id="${p.code}" data-t="promo-toggle-${p.code}" aria-label="تفعيل ${esc(p.code)}"></button></div>
-      <div class="tiny mt-1">استخدامات: ${arDigits(p.uses)}</div>
+      <div class="tiny mt-1">استخدامات: ${arDigits(p.uses)} · ${p.active ? 'شغال في الحجز' : 'موقوف'}</div>
     </div>`).join('')}
   </div>
   <div class="card">
@@ -148,7 +149,7 @@ export function adminAreas() {
   <h1 class="h1 mb-2">مناطق الخدمة</h1>
   ${GOVERNORATES.map(g => `<div class="card mb-2"><div class="label mb-1">${esc(g.ar)}</div>
     <div class="row wrap" style="gap:6px">${g.areas.map(a => `<button class="chip chip-sm ${state.admin.areasActive[a.id] ? 'active' : ''}" data-act="toggleServiceArea" data-id="${a.id}" data-t="area-toggle-${a.id}">${esc(a.ar)}</button>`).join('')}</div></div>`).join('')}
-  <p class="tiny">المنطقة الموقوفة مش بتظهر للمرضى في الحجز.</p>`;
+  <p class="tiny">المنطقة الموقوفة بتتشال من اختيار المنطقة للمريض ومن فورم العنوان الجديد.</p>`;
 }
 
 export function adminSettings() {
