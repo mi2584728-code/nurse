@@ -1,6 +1,6 @@
 /* حساب المريض: الملف، العناوين، الأسرة، الدفع، الإعدادات، الخصوصية. */
 import { ALL_AREAS, GOVERNORATES, BRAND } from './data.js';
-import { state, save, removeAddress, addAddress, addFamily, removeFamily, reset } from './store.js';
+import { state, save, removeAddress, addAddress, addFamily, removeFamily, reset, walletBalance, activeGovernorates, areaActive } from './store.js';
 import { icon, esc, money, arDigits, toast, confirmSheet, openSheet } from './ui.js';
 
 export function account() {
@@ -95,6 +95,8 @@ export function payments() {
   <h1 class="h1 mb-2">طرق الدفع</h1>
   <div class="banner banner-info mb-2">${icon('info')}<span>الدفع الإلكتروني في النسخة التجريبية للعرض بس — مفيش أي بطاقة حقيقية بتتحفظ ومفيش أي مبلغ بيتحصل.</span></div>
   <div class="stack">
+    <button class="card" data-act="support" data-t="payments-support"><div class="row"><div class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('chat')}</div>
+      <div class="grow" style="text-align:start"><div class="strong">مشكلة في الدفع؟</div><div class="tiny">كلّم الدعم واكتب التفاصيل</div></div>${icon('chevron', 'chev')}</div></button>
     <div class="card"><div class="row"><div class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('cash')}</div>
       <div class="grow"><div class="strong">كاش عند الزيارة</div><div class="tiny">متاح دايمًا</div></div><span class="badge badge-green">افتراضي</span></div></div>
     <div class="card"><div class="row"><div class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('wallet')}</div>
@@ -102,7 +104,7 @@ export function payments() {
     <div class="card"><div class="row"><div class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('card')}</div>
       <div class="grow"><div class="strong">بطاقة بنكية</div><div class="tiny">مش محفوظة في النسخة التجريبية</div></div><span class="badge badge-gray">قريبًا</span></div></div>
     <div class="card"><div class="row"><div class="ic" style="width:40px;height:40px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('money')}</div>
-      <div class="grow"><div class="strong">رصيد Nurse</div><div class="tiny">رصيدك الحالي: ${money(0)}</div></div><span class="badge badge-gray">تجريبي</span></div></div>
+      <div class="grow"><div class="strong">رصيد Nurse</div><div class="tiny">رصيدك الحالي: ${money(walletBalance())} — بيتخصم تلقائيًا لو اخترت الدفع من الرصيد</div></div><span class="badge badge-gray">تجريبي</span></div></div>
   </div>`;
 }
 
@@ -162,7 +164,9 @@ export function about() {
 }
 
 export function areaPicker() {
-  const body = GOVERNORATES.map(g => `
+  const warn = state.areaId && !areaActive(state.areaId)
+    ? `<div class="banner banner-warn mb-2">${icon('alert')}<span>منطقتك الحالية متوقفة مؤقتًا — اختار منطقة تانية.</span></div>` : '';
+  const body = warn + activeGovernorates().map(g => `
     <div class="mb-2"><div class="label mb-1">${esc(g.ar)}</div>
       <div class="row wrap" style="gap:6px">${g.areas.map(a => `<button class="chip ${state.areaId === a.id ? 'active' : ''}" data-act="setArea" data-id="${a.id}" data-t="area-${a.id}">${esc(a.ar)}</button>`).join('')}</div></div>`).join('');
   return body;
