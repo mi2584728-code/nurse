@@ -1,5 +1,6 @@
 /* الحالة والتخزين: كل البيانات محلية في المتصفح (localStorage) — نسخة عرض تجريبية. */
 import { SERVICES, NURSES, ALL_AREAS, GOVERNORATES, PROMOS, CANCEL_FEE_PCT } from './data.js';
+import { arDigits } from './ui.js';
 
 const KEY = 'nurse.state.v1';
 const nowISO = () => new Date().toISOString();
@@ -252,6 +253,29 @@ state.bookings.forEach(b => {
 if (typeof state.wallet !== 'number') state.wallet = 250;
 if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new Date().toISOString(), kind: 'topup', amount: state.wallet, note: 'رصيد ترحيبي تجريبي', bookingId: '' }];
 
+/* دفعة ٢٠: حجز مدفوع من رصيد Nurse — عشان سياسة الإلغاء (٢٥٪) تبقى قابلة للتجربة بكليكين */
+state.migr = state.migr || {};
+if (!state.migr.paidDemo) {
+  state.migr.paidDemo = true;
+  if (!state.bookings.some(b => b.payment === 'vcash')) {
+    const paidDemo = {
+      id: 'BK-10243', code: '417256', serviceId: 'wound-dressing', nurseId: 'n1', mode: 'now',
+      at: hoursFromNow(-1), addressId: 'a1',
+      patient: { forSelf: false, name: 'فاطمة إبراهيم', age: 68, gender: 'f', notes: 'غيار جرح بعد العملية', allergies: 'بنسلين' },
+      payment: 'vcash', promo: null, notes: 'دفعت من رصيد Nurse', prescription: null,
+      price: null, status: 'enroute', createdAt: daysAgo(1),
+      timeline: [{ k: 'created', at: daysAgo(1) }, { k: 'accepted', at: daysAgo(1) }, { k: 'enroute', at: hoursFromNow(-1) }],
+      chat: [{ by: 'nurse', text: 'أنا في الطريق، هكون عندك بعد ٢٠ دقيقة.', at: hoursFromNow(-1) }],
+      rating: null, tip: 0, vitals: null, report: null, dispute: null
+    };
+    paidDemo.price = quote({ serviceId: paidDemo.serviceId, nurseId: paidDemo.nurseId, areaId: 'smouha', mode: paidDemo.mode, at: paidDemo.at, promo: null });
+    state.bookings.unshift(paidDemo);
+    state.wallet = Math.max(0, Math.round((state.wallet || 0) - paidDemo.price.total));
+    state.walletLog.unshift({ id: uid('wl'), at: daysAgo(1), kind: 'charge', amount: -paidDemo.price.total, note: 'دفع حجز ' + paidDemo.id + ' من الرصيد', bookingId: paidDemo.id });
+  }
+  save();
+}
+
 const SKEY = 'nurse.session';
 let memSession = null; /* لو التخزين ممنوع، الجلسة تعيش في الذاكرة لحد ما الصفحة تتقفل */
 export function session() {
@@ -435,10 +459,10 @@ export function cancelBooking(id, reason) {
   const info = cancelFeeInfo(b);
   b.status = 'cancelled'; b.cancelReason = reason; b.timeline.push({ k: 'cancelled', at: nowISO() });
   if (info.paid) {
-    if (info.fee) { b.timeline.push({ k: 'fee', at: nowISO(), amount: info.fee }); log(`خصم إلغاء ${CANCEL_FEE_PCT}٪ على الحجز ${b.id}: ${info.fee} ج.م`, 'النظام'); }
-    if (info.refund) { addWallet(info.refund, 'استرجاع حجز ' + b.id, b.id); b.timeline.push({ k: 'refund', at: nowISO(), amount: info.refund }); log(`استرجاع ${info.refund} ج.م للحجز ${b.id}`, 'النظام'); }
+    if (info.fee) { b.timeline.push({ k: 'fee', at: nowISO(), amount: info.fee }); log(`خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪ على الحجز ${b.id}: ${arDigits(info.fee)} ج.م`, 'النظام'); }
+    if (info.refund) { addWallet(info.refund, 'استرجاع حجز ' + b.id, b.id); b.timeline.push({ k: 'refund', at: nowISO(), amount: info.refund }); log(`استرجاع ${arDigits(info.refund)} ج.م للحجز ${b.id}`, 'النظام'); }
   }
-  notify('تم إلغاء الحجز', `الحجز ${b.id} اتلغى. السبب: ${reason}.` + (info.paid ? (info.fee ? ` اتخصم ${info.fee} ج.م واترجّع ${info.refund} ج.م للرصيد.` : ` اترجّع ${info.refund} ج.م للرصيد.`) : ''), 'booking', '#/orders');
+  notify('تم إلغاء الحجز', `الحجز ${b.id} اتلغى. السبب: ${reason}.` + (info.paid ? (info.fee ? ` اتخصم ${arDigits(info.fee)} ج.م واترجّع ${arDigits(info.refund)} ج.م للرصيد.` : ` اترجّع ${arDigits(info.refund)} ج.م للرصيد.`) : ''), 'booking', '#/orders');
   save();
   return info;
 }
@@ -503,7 +527,7 @@ export function requestPayout() {
   n.payouts.unshift(po);
   state.admin.payouts.unshift({ ...po, nurseId: 'me', name: n.name });
   n.earnings.pending = 0;
-  notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${po.amount} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings');
+  notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${arDigits(po.amount)} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings');
   log(`طلب صرف جديد ${po.id} من ${n.name}`, 'الممرض');
   save(); return true;
 }
