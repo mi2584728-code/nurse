@@ -7,9 +7,10 @@ import * as B from './views_booking.js';
 import * as A from './views_account.js';
 import * as LG from './views_login.js';
 
-let _N = null, _AD = null;
+let _N = null, _AD = null, _M = null;
 const nurseV = () => (_N || (_N = import('./views_nurse.js')));
 const adminV = () => (_AD || (_AD = import('./views_admin.js')));
+const moreV = () => (_M || (_M = import('./views_patient_more.js')));
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -40,12 +41,12 @@ async function route() {
   else if (p0 === 'record') { view = P.record(parts.slice(1), query); nav = 'account'; }
   else if (p0 === 'orders') { view = P.orders(); nav = 'orders'; }
   else if (p0 === 'track') { view = P.track(parts[1]); nav = 'orders'; }
-  else if (p0 === 'rate') { view = P.rate(parts[1]); nav = 'orders'; }
-  else if (p0 === 'receipt') { view = P.receipt(parts[1]); nav = 'orders'; }
-  else if (p0 === 'report') { view = P.report(parts[1]); nav = 'orders'; }
-  else if (p0 === 'help') { view = P.help(); nav = 'account'; }
+  else if (p0 === 'rate') { const M = await moreV(); view = M.rate(parts[1]); nav = 'orders'; }
+  else if (p0 === 'receipt') { const M = await moreV(); view = M.receipt(parts[1]); nav = 'orders'; }
+  else if (p0 === 'report') { const M = await moreV(); view = M.report(parts[1]); nav = 'orders'; }
+  else if (p0 === 'help') { const M = await moreV(); view = M.help(); nav = 'account'; }
   else if (p0 === 'about') { view = A.about(); nav = 'account'; }
-  else if (p0 === 'notifications') { view = P.notifications(); nav = ''; }
+  else if (p0 === 'notifications') { const M = await moreV(); view = M.notifications(); nav = ''; }
   else if (p0 === 'account') {
     const sub = parts[1] || '';
     view = sub === 'addresses' ? A.addresses() : sub === 'family' ? A.family() : sub === 'payments' ? A.payments()
