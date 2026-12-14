@@ -5,9 +5,11 @@ import { icon, esc, money, arDigits, toast, openSheet, closeSheet, confirmSheet,
 import * as P from './views_patient.js';
 import * as B from './views_booking.js';
 import * as A from './views_account.js';
-import * as N from './views_nurse.js';
-import * as AD from './views_admin.js';
 import * as LG from './views_login.js';
+
+let _N = null, _AD = null;
+const nurseV = () => (_N || (_N = import('./views_nurse.js')));
+const adminV = () => (_AD || (_AD = import('./views_admin.js')));
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -23,7 +25,7 @@ function parseHash() {
   return { parts, query, path };
 }
 
-function route() {
+async function route() {
   const { parts, query } = parseHash();
   const p0 = parts[0] || '';
   let view = '';
@@ -50,8 +52,9 @@ function route() {
       : sub === 'notifications' ? A.notifSettings() : sub === 'privacy' ? A.privacy() : A.account();
     nav = 'account';
   }
-  else if (p0 === 'nurse-join') { view = N.joinForm(); nav = ''; }
+  else if (p0 === 'nurse-join') { const N = await nurseV(); view = N.joinForm(); nav = ''; }
   else if (p0 === 'nurse') {
+    const N = await nurseV();
     const sub = parts[1] || '';
     if (!sub) { view = N.nurseHome(); nav = 'nurse'; }
     else if (sub === 'requests') { view = N.nurseRequests(); nav = 'nurse-req'; }
@@ -66,6 +69,7 @@ function route() {
     else { view = N.nurseHome(); nav = 'nurse'; }
   }
   else if (p0 === 'admin') {
+    const AD = await adminV();
     const sub = parts[1] || '';
     view = sub === 'approvals' ? AD.adminApprovals() : sub === 'bookings' ? AD.adminBookings()
       : sub === 'disputes' ? AD.adminDisputes() : sub === 'payouts' ? AD.adminPayouts()
@@ -134,12 +138,15 @@ function shell(navKey, body) {
   </nav>`;
 }
 
-export function render() {
+let seq = 0;
+export async function render() {
+  const my = ++seq;
   const { parts } = parseHash();
   const onLogin = (parts[0] || '') === 'login';
   if (!S.session() && !onLogin) { location.replace('#/login'); return; }
   if (S.session() && onLogin && !state.uiLoggingOut) { /* يفضل في صفحة الدخول لحد ما يدوس */ }
-  const { html, nav } = route();
+  const { html, nav } = await route();
+  if (my !== seq) return;
   app.innerHTML = shell(nav, html);
   if (onLogin) { const tb = document.querySelector('.tabbar'); if (tb) tb.remove(); }
   document.documentElement.setAttribute('data-theme', state.theme);
@@ -665,7 +672,8 @@ const ACT = {
     if (v < 0 || v > 50) return toast('العمولة بين ٠ و٥٠٪', 'err');
     state.admin.commission = v; S.log('تم تعديل العمولة إلى ' + v + '٪'); S.save(); toast('تم الحفظ', 'ok'); rerender();
   },
-  exportCsv() {
+  async exportCsv() {
+    const AD = await adminV();
     const rows = [['id', 'service', 'patient', 'date', 'total', 'status']];
     AD.adminBookingsList().forEach(b => rows.push([b.id, S.serviceOf(b.serviceId).ar, b.patient.name, new Date(b.at).toISOString(), b.price.total, b.status]));
     const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
