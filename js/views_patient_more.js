@@ -150,7 +150,7 @@ export function help() {
   </div>
   <div class="card mb-2" data-t="help-cancel">
     <div class="strong mb-1">سياسة الإلغاء</div>
-    <p class="tiny">لو ألغيت قبل ما الممرض يتحرك، المبلغ اللي دفعته من رصيد Nurse بيرجع لك كامل. لو ألغيت بعد ما الممرض اتحرك أو بعد ميعاد الزيارة، بيتخصم ${arDigits(CANCEL_FEE_PCT)}٪ وبيرجع لك ${arDigits(100 - CANCEL_FEE_PCT)}٪. الحجز بالكاش مش بيتأثر، والرقم بيظهر لك قبل تأكيد الإلغاء.</p>
+    <p class="tiny">لو ألغيت قبل ما أي ممرض يقبل الحجز، المبلغ اللي دفعته من رصيد Nurse بيرجع لك كامل — حتى لو الميعاد عدّى ومحدش قبل. لو الممرض قبل الحجز أو اتحرك، بيتخصم ${arDigits(CANCEL_FEE_PCT)}٪ وبيرجع لك ${arDigits(100 - CANCEL_FEE_PCT)}٪. الحجز بالكاش مش بيتأثر، والرقم بيظهر لك قبل تأكيد الإلغاء.</p>
   </div>
   <div class="card">
     ${FAQ.map((f, i) => `<details style="padding:8px 0;border-bottom:1px solid var(--line-2)" data-t="faq-${i}"><summary style="font-weight:600;cursor:pointer">${esc(f.q)}</summary><p class="tiny mt-1">${esc(f.a)}</p></details>`).join('')}
