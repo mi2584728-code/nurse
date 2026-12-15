@@ -664,8 +664,14 @@ const ACT = {
   adminSort(el) { state.uiAdminSort = el.dataset.v; S.save(); rerender(); },
   resolveDispute(el) {
     const d = state.admin.disputes.find(x => x.id === el.dataset.id); if (!d) return;
-    d.status = 'resolved'; d.resolution = el.dataset.v + ' — ' + fmtDate(new Date());
-    S.log(`تم حل الشكوى ${d.id}: ${el.dataset.v}`); S.save(); toast('تم تحديث الشكوى', 'ok'); rerender();
+    const decision = el.dataset.v === 'refund' ? 'refund' : 'reject';
+    const res = S.resolveDispute(d.id, decision, state.admin.reviewer || 'مسؤول الجودة');
+    if (!res.ok) {
+      toast(res.why === 'already' ? 'المبلغ اترجّع قبل كده — مفيش استرجاع تاني' : 'مش قادر أنفّذ القرار', 'err');
+      rerender(); return;
+    }
+    S.log(`تم حل الشكوى ${d.id}: ${d.resolution}`); S.save();
+    toast(decision === 'refund' ? 'اترجّع المبلغ لرصيد المريض' : 'الشكوى اترفضت', 'ok'); rerender();
   },
   payPayout(el) {
     const p = state.admin.payouts.find(x => x.id === el.dataset.id); if (!p) return;
