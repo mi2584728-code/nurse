@@ -399,7 +399,7 @@ export function newBooking(draft) {
   if (draft.nurseId) b.timeline.push({ k: 'accepted', at: nowISO() });
   if (b.promo) { const p = state.admin.promos.find(x => x.code === b.promo); if (p) p.uses = (p.uses || 0) + 1; }
   state.bookings.unshift(b);
-  notify('تم إنشاء الحجز', `حجز ${serviceOf(b.serviceId).ar} — كود الزيارة ${b.code}.`, 'booking', '#/track/' + b.id);
+  notify('تم إنشاء الحجز', `حجز ${serviceOf(b.serviceId).ar} — كود الزيارة ${arDigits(b.code)}.`, 'booking', '#/track/' + b.id);
   save();
   return b;
 }
