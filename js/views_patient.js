@@ -416,7 +416,7 @@ export function orders() {
           ${b.status === 'completed' ? `<button class="btn btn-outline btn-sm" data-act="rebook" data-id="${b.id}" data-t="rebook-${b.id}">إعادة حجز</button>` : ''}
           ${!['completed', 'cancelled'].includes(b.status) ? `<button class="btn btn-outline btn-sm" data-act="reschedule" data-id="${b.id}" data-t="resched-${b.id}">تأجيل</button>` : ''}
           ${!['completed', 'cancelled'].includes(b.status) ? `<button class="btn btn-danger btn-sm" data-act="cancel" data-id="${b.id}" data-t="cancel-${b.id}">إلغاء</button>` : ''}
-          ${b.status === 'cancelled' ? `<span class="tiny">السبب: ${esc(b.cancelReason || '—')}</span>` : ''}
+          ${b.status === 'cancelled' ? `<span class="tiny">السبب: ${esc(b.cancelReason || '—')}${(() => { const r = (b.timeline || []).find(x => x.k === 'refund'); return r ? ' · اترجّع ' + money(r.amount) : ''; })()}</span>` : ''}
         </div>
       </div>`;
     }).join('') : emptyState('bag', svcFilter ? 'مفيش حجوزات بالخدمة دي' : 'مفيش حجوزات هنا', svcFilter ? 'جرّب تشيل الفلتر أو تبص على تاب تاني.' : 'ابدأ بحجز زيارة من الخدمات.', `<a class="btn btn-primary btn-sm mt-2" href="#/services">شوف الخدمات</a>`)}
