@@ -118,7 +118,7 @@ function shell(navKey, body) {
   const tabs = TABS[role];
   const roleName = { patient: 'مريض', nurse: 'ممرض', admin: 'إدارة' }[role];
   return `
-  ${state.ribbonHidden ? '' : `<div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><span class="rb-text"><b>نسخة عرض تجريبية</b> — الأسماء والأرقام توضيحية ومفيش أي مدفوعات حقيقية.</span>${isWelcome ? '' : `<button class="ribbon-x" data-act="hideRibbon" aria-label="إخفاء التنبيه" data-t="ribbon-x">${icon('x')}</button>`}</div>`}
+  ${state.ribbonHidden ? '' : `<div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><span class="rb-text"><b>نسخة عرض تجريبية</b> — الأسماء توضيحية، والأرقام محسوبة من سجلات تجريبية، ومفيش أي مدفوعات حقيقية.</span>${isWelcome ? '' : `<button class="ribbon-x" data-act="hideRibbon" aria-label="إخفاء التنبيه" data-t="ribbon-x">${icon('x')}</button>`}</div>`}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#/" aria-label="Nurse الرئيسية" data-t="brand">
@@ -612,6 +612,7 @@ const ACT = {
   submitDocs() {
     const docs = state.nurse.docs;
     if (!['licence', 'nationalId', 'degree', 'selfie'].every(k => docs[k] === 'uploaded')) return toast('ارفع كل المستندات الأول', 'err');
+    if (state.admin.approvals.some(x => x.name === state.nurse.name && x.status === 'pending')) return toast('طلبك تحت المراجعة بالفعل', 'err');
     state.nurse.approved = false;
     state.admin.approvals.unshift({ id: 'AP-' + (304 + state.admin.approvals.length), name: state.nurse.name, exp: state.nurse.exp, specialties: state.nurse.specialties, areas: state.nurse.areas, at: new Date().toISOString(), status: 'pending', docs: { ...state.nurse.docs }, note: 'طلب توثيق من الممرض.' });
     S.log('طلب توثيق جديد من ' + state.nurse.name, 'الممرض');
@@ -635,11 +636,22 @@ const ACT = {
   /* الإدارة */
   approveNurse(el) {
     const a = state.admin.approvals.find(x => x.id === el.dataset.id); if (!a) return;
-    a.status = 'approved'; S.log('تم اعتماد الممرض ' + a.name); S.save(); toast('تم اعتماد الممرض', 'ok'); rerender();
+    a.status = 'approved';
+    /* الموافقة لازم توصل لحساب الممرضة نفسها — مش تتسجل عند الأدمن بس */
+    if (a.name === state.nurse.name) {
+      state.nurse.approved = true;
+      S.notify('تم توثيق حسابك', 'فريق الجودة قبل مستنداتك — حسابك بقى موثّق وتقدر تستقبل طلبات.', 'approval', '#/nurse/docs');
+    }
+    S.log('تم اعتماد الممرض ' + a.name); S.save(); toast('تم اعتماد الممرض', 'ok'); rerender();
   },
   rejectNurse(el) {
     const a = state.admin.approvals.find(x => x.id === el.dataset.id); if (!a) return;
-    a.status = 'rejected'; S.log('تم رفض طلب ' + a.name); S.save(); toast('تم الرفض'); rerender();
+    a.status = 'rejected';
+    if (a.name === state.nurse.name) {
+      state.nurse.approved = false;
+      S.notify('طلب التوثيق اترفض', 'راجع مستنداتك وابعت الطلب تاني من صفحة المستندات.', 'approval', '#/nurse/docs');
+    }
+    S.log('تم رفض طلب ' + a.name); S.save(); toast('تم الرفض'); rerender();
   },
   adminFilter(el) { state.uiAdminStatus = el.dataset.v; S.save(); rerender(); },
   adminSort(el) { state.uiAdminSort = el.dataset.v; S.save(); rerender(); },
