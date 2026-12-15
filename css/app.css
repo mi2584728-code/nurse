@@ -44,6 +44,8 @@ ul,ol{margin:0;padding:0;list-style:none}
   padding:6px 14px;display:flex;gap:8px;align-items:center;justify-content:center;text-align:center;flex-wrap:wrap}
 .demo-ribbon b{font-weight:600}
 .demo-ribbon .dot{width:6px;height:6px;border-radius:50%;background:#8fe3d8;display:inline-block}
+/* على الموبايل النص بيلفّ سطر لوحده، فالنقطة بتفضل معلّقة فوقه — تتشال */
+@media(max-width:560px){.demo-ribbon .dot{display:none}}
 .topbar{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--card) 88%,transparent);
   backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line)}
 .topbar-inner{max-width:var(--maxw);margin:0 auto;height:var(--header-h);display:flex;align-items:center;gap:10px;padding:0 14px}
