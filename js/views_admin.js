@@ -4,7 +4,8 @@ import { state, save, serviceOf, nurseOf, log, notify, quote, STATUS, nursesList
 import { icon, esc, money, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, closeSheet } from './ui.js';
 
 const revenue = () => state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + b.price.total, 0);
-const commission = () => Math.round(revenue() * state.admin.commission / 100);
+/* العمولة اللي اتسجلت فعليًا على الحجوزات المكتملة — مش إعادة حساب بنسبة النهاردة */
+const commission = () => Math.round(state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + ((b.price && b.price.commission) || 0), 0));
 
 export function adminHome() {
   const pendingAp = state.admin.approvals.filter(a => a.status === 'pending').length;
@@ -17,7 +18,7 @@ export function adminHome() {
 
   <div class="grid grid-2 mb-2">
     <div class="kpi"><div class="k">إجمالي الحجوزات</div><div class="v" data-t="kpi-bookings">${arDigits(state.bookings.length)}</div><div class="d">${arDigits(active)} جارية</div></div>
-    <div class="kpi"><div class="k">إيراد الزيارات المكتملة</div><div class="v" data-t="kpi-revenue">${money(revenue())}</div><div class="d teal">عمولة ${arDigits(state.admin.commission)}٪ = ${money(commission())}</div></div>
+    <div class="kpi"><div class="k">إيراد الزيارات المكتملة</div><div class="v" data-t="kpi-revenue">${money(revenue())}</div><div class="d teal">محتسبة على الحجوزات = ${money(commission())} · النسبة الحالية ${arDigits(state.admin.commission)}٪</div></div>
     <div class="kpi"><div class="k">ممرضين على المنصة</div><div class="v">${arDigits(nursesList().length)}</div><div class="d">${arDigits(pendingAp)} طلب انضمام</div></div>
     <div class="kpi"><div class="k">شكاوى مفتوحة</div><div class="v" data-t="kpi-disputes">${arDigits(openDisputes)}</div><div class="d">${arDigits(pendingPayouts.length)} طلب صرف</div></div>
   </div>
