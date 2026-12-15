@@ -618,7 +618,8 @@ const ACT = {
     if (!name.trim() || !phone.trim()) return toast('اكتب الاسم والموبايل', 'err');
     const specs = [...document.querySelectorAll('[data-act="joinSpec"].active')].map(x => x.dataset.id);
     const areas = [...document.querySelectorAll('[data-act="joinArea"].active')].map(x => x.dataset.id);
-    state.admin.approvals.unshift({ id: 'AP-' + (304 + state.admin.approvals.length), name, exp: 3, specialties: specs, areas, at: new Date().toISOString(), status: 'pending', docs: { licence: 'uploaded', nationalId: 'uploaded', degree: 'uploaded' }, note: 'طلب انضمام جديد — موبايل ' + phone });
+    const exp = Math.max(0, Math.min(50, Math.round(+($('[data-t="join-exp"]') || {}).value || 0)));
+    state.admin.approvals.unshift({ id: 'AP-' + (304 + state.admin.approvals.length), name, phone, exp, specialties: specs, areas, at: new Date().toISOString(), status: 'pending', docs: { licence: 'missing', nationalId: 'missing', degree: 'missing' }, note: 'طلب انضمام جديد — موبايل ' + phone });
     S.log('طلب انضمام جديد من ' + name, 'النظام');
     S.save();
     openSheet({ title: 'تم إرسال طلبك', testid: 'join-done', body: `<div class="center"><div class="empty" style="padding:10px"><div class="ic">${icon('check')}</div><h3>وصلنا طلبك</h3><p>فريق الجودة هيراجع بياناتك ويتواصل معاك على ${esc(phone)}.</p></div><a class="btn btn-primary btn-block mt-2" href="#/nurse">افتح لوحة الممرض</a></div>` });
