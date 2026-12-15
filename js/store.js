@@ -104,11 +104,7 @@ function seedNurse() {
     docs: { licence: 'pending', nationalId: 'pending', degree: 'pending', selfie: 'pending' },
     pricing: { 'im-injection': 150, 'cannula': 250, 'wound-dressing': 200, 'vitals': 100, 'postop': 400 },
     availability: { 0: ['09:00-14:00'], 1: ['09:00-20:00'], 2: ['09:00-20:00'], 3: ['14:00-22:00'], 4: ['09:00-20:00'], 5: ['10:00-16:00'], 6: ['00:00-08:00'] },
-    earnings: { pending: 1260, paid: 8420, thisWeek: 980, history: [
-      { id: 'p1', at: daysAgo(3), amount: 620, status: 'paid' },
-      { id: 'p2', at: daysAgo(9), amount: 480, status: 'paid' }
-    ]},
-    payouts: [{ id: 'PO-2041', at: daysAgo(1), amount: 1260, status: 'pending' }],
+    payouts: [],
     requests: []
   };
 }
@@ -211,7 +207,6 @@ function seed() {
         { id: 'DS-78', bookingId: 'BK-10239', reason: 'المبلغ مختلف', text: 'دفعت أكتر من السعر اللي ظهر لي.', at: daysAgo(3), status: 'resolved', amount: 100, resolution: 'تم استرجاع ٢٠ ج.م كرصيد.' }
       ],
       payouts: [
-        { id: 'PO-2041', nurseId: 'me', name: 'أ. مريم عبد الرحمن', amount: 1260, at: daysAgo(1), status: 'pending' },
         { id: 'PO-2040', nurseId: 'n1', name: 'أ. مروة عبد الرحمن', amount: 2140, at: daysAgo(2), status: 'pending' },
         { id: 'PO-2039', nurseId: 'n3', name: 'أ. أحمد شعبان', amount: 3480, at: daysAgo(4), status: 'paid' }
       ],
@@ -255,6 +250,13 @@ state.bookings.forEach(b => {
 });
 if (typeof state.wallet !== 'number') state.wallet = 250;
 if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new Date().toISOString(), kind: 'topup', amount: state.wallet, note: 'رصيد ترحيبي تجريبي', bookingId: '' }];
+
+/* دفعة ٣٦: الأرباح بقت محسوبة من السجلات — نشيل الرصيد المحفوظ القديم وطلب الصرف اللي مش مبني على زيارات */
+if (state.nurse) {
+  if (state.nurse.earnings) delete state.nurse.earnings;
+  if (Array.isArray(state.nurse.payouts)) state.nurse.payouts = state.nurse.payouts.filter(p => p.id !== 'PO-2041');
+}
+if (state.admin && Array.isArray(state.admin.payouts)) state.admin.payouts = state.admin.payouts.filter(p => p.id !== 'PO-2041');
 
 /* دفعة ٢٠: حجز مدفوع من رصيد Nurse — عشان سياسة الإلغاء (٢٥٪) تبقى قابلة للتجربة بكليكين */
 state.migr = state.migr || {};
@@ -431,7 +433,6 @@ export function advance(id) {
   const m = msgs[b.status]; if (m) notify(m[0], m[1], 'booking', '#/track/' + b.id);
   if (b.status === 'completed') {
     b.report = b.report || 'تمت الزيارة بنجاح. العلامات الحيوية في المدى الطبيعي، وتم تسجيل الملاحظات في التقرير.';
-    state.nurse.earnings.pending += Math.round(b.price.total * 0.8);
   }
   save();
 }
@@ -527,13 +528,37 @@ export function approvedNurseExists(name) {
   return state.admin.approvals.some(a => a.status === 'approved' && a.name === name);
 }
 
+/* أرباح الممرض: كلها محسوبة من الزيارات المكتملة وطلبات الصرف — مفيش رصيد محفوظ */
+export function nurseNet(b) {
+  const t = (b.price && b.price.total) || 0;
+  const cm = (b.price && b.price.commission != null) ? b.price.commission
+    : Math.round(t * (state.admin.commission || 20) / 100);
+  return t - cm;
+}
+export function nurseCompleted() {
+  return state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed');
+}
+export function nurseEarnedTotal() {
+  return nurseCompleted().reduce((t, b) => t + nurseNet(b), 0);
+}
+export function nursePayoutTotal(statuses) {
+  return (state.nurse.payouts || []).filter(p => statuses.includes(p.status)).reduce((t, p) => t + p.amount, 0);
+}
+export function nurseBalance() {
+  return nurseEarnedTotal() - nursePayoutTotal(['pending', 'paid']);
+}
+export function nurseWeekNet() {
+  const since = Date.now() - 7 * 86400000;
+  return nurseCompleted().filter(b => new Date(b.at).getTime() >= since).reduce((t, b) => t + nurseNet(b), 0);
+}
+
 export function requestPayout() {
   const n = state.nurse;
-  if (n.earnings.pending < 100) return false;
-  const po = { id: 'PO-' + (2042 + n.payouts.length), at: nowISO(), amount: n.earnings.pending, status: 'pending' };
+  const bal = nurseBalance();
+  if (bal < 100) return false;
+  const po = { id: 'PO-' + (2042 + n.payouts.length), at: nowISO(), amount: bal, status: 'pending' };
   n.payouts.unshift(po);
   state.admin.payouts.unshift({ ...po, nurseId: 'me', name: n.name });
-  n.earnings.pending = 0;
   notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${arDigits(po.amount)} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings');
   log(`طلب صرف جديد ${po.id} من ${n.name}`, 'الممرض');
   save(); return true;
