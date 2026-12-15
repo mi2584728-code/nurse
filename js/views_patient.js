@@ -460,19 +460,27 @@ export function track(id) {
         <div class="tiny">${n ? stars(n.rating) + ' ' + num(n.rating) + ' · ' + arDigits(n.visits) + ' زيارة' : 'الطلب بيتبعت لأقرب الممرضين'}</div></div>
       </div>
       <div class="row" style="gap:6px">
-        ${n ? `<button class="btn btn-ghost btn-sm" data-act="chat" data-id="${b.id}" data-t="chat-btn">${icon('chat')} راسل الممرض</button>
+        ${b.status === 'cancelled' ? '' : n ? `<button class="btn btn-ghost btn-sm" data-act="chat" data-id="${b.id}" data-t="chat-btn">${icon('chat')} راسل الممرض</button>
              <button class="btn btn-ghost btn-sm" data-act="support" data-t="support-btn">${icon('phone')} الدعم</button>`
           : `<button class="btn btn-ghost btn-sm" data-act="support" data-t="chat-btn">${icon('chat')} كلّم الدعم</button>`}
       </div>
     </div>
     <div class="divider"></div>
-    <div class="row-between">
+    ${b.status === 'cancelled' ? (() => {
+      const feeEv = (b.timeline || []).find(x => x.k === 'fee');
+      const refundEv = (b.timeline || []).find(x => x.k === 'refund');
+      return `<div data-t="track-cancel-money">
+        <div class="row-between"><span class="tiny">حالة الحجز</span><b class="red">ملغي</b></div>
+        ${feeEv ? `<div class="row-between mt-1"><span class="tiny">خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><b>- ${money(feeEv.amount)}</b></div>` : ''}
+        ${refundEv ? `<div class="row-between mt-1"><span class="tiny">اترجّع لرصيد Nurse</span><b>${money(refundEv.amount)}</b></div>` : '<p class="tiny mt-1">مفيش مبلغ مدفوع على الحجز ده، فمفيش استرجاع.</p>'}
+      </div>`;
+    })() : `<div class="row-between">
       <div><div class="tiny">كود الزيارة — قوله للممرض عند الباب</div><div class="strong mono" style="font-size:22px;letter-spacing:3px" data-t="visit-code">${arDigits(b.code)}</div></div>
       <div class="row" style="gap:6px">
         <button class="btn btn-outline btn-sm" data-act="copyCode" data-code="${b.code}" data-t="copy-code">${icon('doc')} نسخ</button>
-        <a class="btn btn-ghost btn-sm" href="https://wa.me/?text=${encodeURIComponent('كود الزيارة: ' + b.code + ' — ' + svcById(b.serviceId).ar)}" target="_blank" rel="noopener" data-t="share-code">${icon('share')} واتساب</a>
+        <a class="btn btn-ghost btn-sm" href="https://wa.me/?text=${encodeURIComponent('كود الزيارة: ' + b.code + ' — ' + svcById(b.serviceId).ar)}" target="_blank" rel="noopener" data-t="visit-code-wa">واتساب</a>
       </div>
-    </div>
+    </div>`}
   </div>
 
   <div class="card mb-2">
