@@ -45,7 +45,7 @@ export function adminApprovals() {
   <h1 class="h1 mb-2">موافقات الممرضين</h1>
   <div class="stack" data-t="approvals-list">
     ${list.map(a => `<div class="card" data-t="approval-${a.id}">
-      <div class="row-between"><div class="row"><div class="avatar" style="background:#0e7f78">${esc(a.name.slice(0, 2))}</div>
+      <div class="row-between"><div class="row"><div class="avatar" style="background:#0e7f78">${esc(a.name.replace(/^أ\.\s*/, '').slice(0, 2))}</div>
         <div><div class="strong">${esc(a.name)}</div><div class="tiny">${arDigits(a.exp)} سنة خبرة${a.areas.length ? ' · ' + a.areas.map(x => (ALL_AREAS.find(y => y.id === x) || {}).ar).join('، ') : ' · مناطق التغطية مش محددة'}</div>
           ${a.specialties && a.specialties.length ? `<div class="tiny">التخصصات: ${a.specialties.map(x => (SERVICES.find(y => y.id === x) || {}).ar || '').filter(Boolean).join('، ')}</div>` : '<div class="tiny">التخصصات مش محددة</div>'}</div></div>
         <span class="badge ${a.status === 'approved' ? 'badge-green' : a.status === 'rejected' ? 'badge-red' : 'badge-amber'}">${a.status === 'approved' ? 'مقبول' : a.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</span></div>
