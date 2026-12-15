@@ -4,13 +4,13 @@ import * as S from './store.js';
 import { icon, esc, money, arDigits, toast, openSheet, closeSheet, confirmSheet, fmtDate, fmtTime, plural, countAr } from './ui.js';
 import * as P from './views_patient.js';
 import * as B from './views_booking.js';
-import * as A from './views_account.js';
 import * as LG from './views_login.js';
 
-let _N = null, _AD = null, _M = null;
+let _N = null, _AD = null, _M = null, _A = null;
 const nurseV = () => (_N || (_N = import('./views_nurse.js')));
 const adminV = () => (_AD || (_AD = import('./views_admin.js')));
 const moreV = () => (_M || (_M = import('./views_patient_more.js')));
+const accV = () => (_A || (_A = import('./views_account.js')));
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -45,9 +45,10 @@ async function route() {
   else if (p0 === 'receipt') { const M = await moreV(); view = M.receipt(parts[1]); nav = 'orders'; }
   else if (p0 === 'report') { const M = await moreV(); view = M.report(parts[1]); nav = 'orders'; }
   else if (p0 === 'help') { const M = await moreV(); view = M.help(); nav = 'account'; }
-  else if (p0 === 'about') { view = A.about(); nav = 'account'; }
+  else if (p0 === 'about') { const A = await accV(); view = A.about(); nav = 'account'; }
   else if (p0 === 'notifications') { const M = await moreV(); view = M.notifications(); nav = ''; }
   else if (p0 === 'account') {
+    const A = await accV();
     const sub = parts[1] || '';
     view = sub === 'addresses' ? A.addresses() : sub === 'family' ? A.family() : sub === 'payments' ? A.payments()
       : sub === 'notifications' ? A.notifSettings() : sub === 'privacy' ? A.privacy() : A.account();
@@ -187,7 +188,8 @@ function download(name, text, type = 'application/json') {
 /* ---------- الأفعال ---------- */
 const ACT = {
   theme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; S.save(); render(); },
-  pickArea() {
+  async pickArea() {
+    const A = await accV();
     openSheet({ title: 'اختار منطقتك', body: A.areaPicker(), testid: 'area-sheet' });
   },
   setArea(el) {
