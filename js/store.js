@@ -454,9 +454,9 @@ export function rescheduleBooking(id, at, label) {
 /* سياسة الإلغاء: قبل ما الممرض يتحرك استرجاع كامل، بعده ٢٥٪ خصم. الكاش مبيتأثرش. */
 export function cancelFeeInfo(b) {
   const paid = b && b.payment === 'vcash' ? Math.round((b.price && b.price.total) || 0) : 0;
-  const moved = !!b && ((b.timeline || []).some(x => x.k === 'enroute')
-    || ['enroute', 'arrived', 'inprogress'].includes(b.status)
-    || new Date(b.at).getTime() <= Date.now());
+  /* الرسم بيتحسب بس لو ممرض قبل الحجز فعلًا — مش لمجرد إن الميعاد عدّى */
+  const moved = !!b && ((b.timeline || []).some(x => x.k === 'accepted' || x.k === 'enroute')
+    || ['accepted', 'enroute', 'arrived', 'inprogress'].includes(b.status));
   const fee = paid && moved ? Math.round(paid * CANCEL_FEE_PCT / 100) : 0;
   return { paid, moved, fee, refund: paid - fee };
 }
