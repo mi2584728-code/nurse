@@ -67,8 +67,9 @@ export function nurseHome() {
 function weekSummary() {
   const since = Date.now() - 7 * 86400000;
   const done = state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed' && new Date(b.at).getTime() >= since);
-  const share = (100 - (state.admin.commission || 20)) / 100;
-  const earned = done.reduce((t, b) => t + Math.round((b.price.total || 0) * share), 0);
+  /* صافي كل زيارة = إجماليها ناقص العمولة اللي اتسجلت عليها وقتها — مش بنسبة النهاردة */
+  const netOf = b => (b.price.total || 0) - ((b.price && b.price.commission) || 0);
+  const earned = done.reduce((t, b) => t + netOf(b), 0);
   const rated = done.filter(b => b.rating && b.rating.stars);
   const avg = rated.length ? rated.reduce((t, b) => t + b.rating.stars, 0) / rated.length : null;
   const people = new Set(done.map(b => b.patient.name)).size;
@@ -221,14 +222,14 @@ export function nurseVisit(id) {
 
 /* سجل شهري: الزيارات المكتملة مجمّعة بالشهر، وصافي كل شهر بعد العمولة */
 function monthLog() {
-  const share = (100 - (state.admin.commission || 20)) / 100;
+  const netOf = b => (b.price.total || 0) - ((b.price && b.price.commission) || 0);
   const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const map = new Map();
   state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed').forEach(b => {
     const d = new Date(b.at);
     const key = d.getFullYear() + '-' + (d.getMonth() + 1);
     const cur = map.get(key) || { key, y: d.getFullYear(), m: d.getMonth(), n: 0, net: 0 };
-    cur.n += 1; cur.net += Math.round((b.price.total || 0) * share);
+    cur.n += 1; cur.net += netOf(b);
     map.set(key, cur);
   });
   return [...map.values()].sort((a, b) => (b.y * 12 + b.m) - (a.y * 12 + a.m)).slice(0, 6)
