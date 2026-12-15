@@ -518,7 +518,7 @@ const ACT = {
     if (d.payment === 'vcash') S.addWallet(-q.total, 'خصم حجز ' + S.serviceOf(d.serviceId).ar);
     const b = S.newBooking({ ...d, at, patient: d.patient, price: q });
     state.draft = null; S.save();
-    toast('تم الحجز — كود الزيارة ' + b.code, 'ok');
+    toast('تم الحجز — كود الزيارة ' + arDigits(b.code), 'ok');
     location.hash = '#/track/' + b.id;
   },
   exitBooking() { state.draft = null; S.save(); location.hash = '#/'; },
