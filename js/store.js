@@ -547,6 +547,17 @@ export function nursePayoutTotal(statuses) {
 export function nurseBalance() {
   return nurseEarnedTotal() - nursePayoutTotal(['pending', 'paid']);
 }
+/* التقييم: للممرضة المسجّلة بيتحسب من تقييمات زياراتها الحقيقية — «—» لحد أول تقييم */
+export function nurseRating(n) {
+  if (!n || n.id !== 'me') return (n && n.rating) || null;
+  const rated = nurseCompleted().filter(b => b.rating && b.rating.stars);
+  if (!rated.length) return null;
+  return Math.round(rated.reduce((t, b) => t + b.rating.stars, 0) / rated.length * 10) / 10;
+}
+export function nurseReviews(n) {
+  if (!n || n.id !== 'me') return (n && n.reviews) || 0;
+  return nurseCompleted().filter(b => b.rating && b.rating.stars).length;
+}
 /* عدد الزيارات: للممرضة المسجّلة بيتحسب من حجوزاتها المكتملة، مش رقم محفوظ */
 export function nurseVisitCount(n) {
   if (n && n.id === 'me') return nurseCompleted().length;
