@@ -1,6 +1,6 @@
 /* شاشات الممرض: لوحة التحكم، الطلبات، الجدول، الزيارة، الأرباح، الملف، الأسعار، التغطية، المستندات. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, GOVERNORATES } from './data.js';
-import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf, nurseNet, nurseCompleted, nurseEarnedTotal, nursePayoutTotal, nurseBalance, nurseWeekNet, nurseVisitCount } from './store.js';
+import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf, nurseNet, nurseCompleted, nurseEarnedTotal, nursePayoutTotal, nurseBalance, nurseWeekNet, nurseVisitCount, nurseRating, nurseReviews } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, confirmSheet, plural, countAr } from './ui.js';
 import { humanLeft } from './app.js';
 
@@ -33,7 +33,7 @@ export function nurseHome() {
     <div class="kpi"><div class="k">طلبات جديدة</div><div class="v" data-t="kpi-requests">${arDigits(pending)}</div><div class="d amber">${pending ? 'مستنية ردك' : 'مفيش طلبات'}</div></div>
     <div class="kpi"><div class="k">زيارات النهاردة</div><div class="v" data-t="kpi-today">${arDigits(today.length)}</div><div class="d">${today.length ? fmtTime(today[0].at) : 'مفيش زيارات'}</div></div>
     <div class="kpi"><div class="k">رصيد متاح</div><div class="v" data-t="kpi-pending-money">${money(nurseBalance())}</div><div class="d teal">من زياراتك المكتملة</div></div>
-    <div class="kpi"><div class="k">تقييمك</div><div class="v">${num(n.rating)}</div><div class="d">${stars(n.rating)} ${arDigits(n.reviews)} تقييم</div></div>
+    <div class="kpi"><div class="k">تقييمك</div><div class="v" data-t="nurse-rating">${nurseRating(n) ? num(nurseRating(n)) : '—'}</div><div class="d">${nurseRating(n) ? `${stars(nurseRating(n))} ${arDigits(nurseReviews(n))} تقييم` : 'من غير تقييم لسه'}</div></div>
   </div>
 
   ${weekSummary()}
