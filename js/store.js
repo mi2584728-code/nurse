@@ -77,11 +77,14 @@ export function quote({ serviceId, nurseId, areaId, mode = 'scheduled', at = nul
   const when = at ? new Date(at) : new Date();
   const hour = when.getHours();
   const isNight = hour >= 22 || hour < 6;
-  const base = priceOf(serviceId);
+  /* لو الممرض حدد سعره بنفسه للخدمة دي، ده السعر اللي المريض بيدفعه فعلًا */
+  const own = nurse && nurse.pricing ? nurse.pricing[serviceId] : null;
+  const hasOwn = typeof own === 'number' && own > 0;
+  const base = hasOwn ? own : priceOf(serviceId);
   const areaFee = area.fee || 0;
   const nightFee = isNight ? Math.round(base * 0.25) : 0;
   const urgentFee = mode === 'now' ? Math.round(base * 0.15) : 0;
-  const nurseAdj = nurse ? Math.round(base * (nurse.priceFactor - 1)) : 0;
+  const nurseAdj = (!hasOwn && nurse) ? Math.round(base * ((nurse.priceFactor || 1) - 1)) : 0;
   const subtotal = base + areaFee + nightFee + urgentFee + nurseAdj;
   let discount = 0;
   const p = promo ? (stateReady ? activePromos() : PROMOS).find(x => x.code === promo) : null;
