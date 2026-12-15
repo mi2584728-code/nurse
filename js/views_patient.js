@@ -441,7 +441,7 @@ export function track(id) {
     : 'الحجز ملغي';
   return `
   <div class="row-between mb-2"><h1 class="h1">تتبّع الزيارة</h1><span class="badge badge-${st.tone}" data-t="track-status">${st.ar}</span></div>
-  ${b.status === 'cancelled' ? `<div class="card card-flat mb-2" data-t="track-cancelled-note"><div class="row" style="gap:10px"><span class="ic" style="width:36px;height:36px;border-radius:11px;background:#fdecec;display:grid;place-items:center;color:var(--red)">${icon('alert')}</span><div><div class="strong">الحجز ملغي</div><div class="tiny">الزيارة دي مش هتحصل. لو محتاج زيارة جديدة، تقدر تحجز من الرئيسية.</div></div></div></div>` : `<div class="map-box mb-2" data-t="track-map">
+  ${b.status === 'cancelled' ? `<div class="card card-flat mb-2" data-t="track-cancelled-note" style="display:flex;align-items:center;gap:10px;padding:12px 14px"><span class="ic" style="width:34px;height:34px;flex:0 0 auto;border-radius:10px;background:#fdecec;display:grid;place-items:center;color:var(--red)">${icon('alert')}</span><div class="grow" style="text-align:start"><div class="strong" style="font-size:13.5px">الحجز ملغي</div><div class="tiny">الزيارة دي مش هتحصل. لو محتاج زيارة جديدة، احجز من الرئيسية.</div></div></div>` : `<div class="map-box mb-2" data-t="track-map">
     <svg class="route" viewBox="0 0 320 170" preserveAspectRatio="none" aria-hidden="true">
       <path d="M20 140 C 90 130, 100 70, 170 70 S 250 40, 300 30" fill="none" stroke="#12a094" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
       <circle cx="20" cy="140" r="6" fill="#0b6b66"/><circle cx="300" cy="30" r="7" fill="#e4572e"/>
