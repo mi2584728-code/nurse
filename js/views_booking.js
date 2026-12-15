@@ -1,7 +1,7 @@
 /* حجز الزيارة: اختيار الخدمة ← الموعد ← العنوان ← المريض ← الدفع والتأكيد. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, PROMOS } from './data.js';
 import { ensureDraft, slotDate } from './draft.js';
-import { state, serviceOf, nurseOf, areaOf, quote, newBooking, save, priceOf, activeServices, walletBalance } from './store.js';
+import { state, serviceOf, nurseOf, areaOf, quote, newBooking, save, priceOf, activeServices, walletBalance, areaActive } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, toast, countAr } from './ui.js';
 
 export const STEP_NAMES = ['الخدمة', 'الموعد', 'العنوان', 'المريض', 'الدفع'];
@@ -93,7 +93,8 @@ function stepAddress(d) {
       return `<button class="option-card" data-act="pickAddress" data-id="${a.id}" aria-pressed="${d.addressId === a.id}" data-t="addr-${a.id}">
         <div class="ic" style="width:38px;height:38px;border-radius:12px;background:var(--mint-50);display:grid;place-items:center;color:var(--teal-700)">${icon('pin')}</div>
         <div class="grow" style="text-align:start"><div class="strong">${esc(a.label)} — ${esc(area ? area.ar : '')}</div>
-        <div class="tiny">${esc(a.street)}${a.landmark ? ' · ' + esc(a.landmark) : ''}</div></div>
+        <div class="tiny">${esc(a.street)}${a.landmark ? ' · ' + esc(a.landmark) : ''}</div>
+        ${areaActive(a.area) ? '' : '<div class="tiny red">المنطقة دي متوقفة مؤقتًا — اختار عنوان في منطقة تانية</div>'}</div>
         <div class="radio"></div></button>`;
     }).join('')}
     <button class="btn btn-outline btn-block" data-act="newAddress" data-t="add-address">${icon('plus')} عنوان جديد</button>
