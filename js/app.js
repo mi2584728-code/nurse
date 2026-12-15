@@ -1,16 +1,17 @@
 /* Nurse — التطبيق: الهيكل، التوجيه، والأحداث. */
 import { BRAND, SERVICES, NURSES, ALL_AREAS, GOVERNORATES, CATEGORIES, PROMOS, CANCEL_FEE_PCT } from './data.js';
 import * as S from './store.js';
+import * as D from './draft.js';
 import { icon, esc, money, arDigits, toast, openSheet, closeSheet, confirmSheet, fmtDate, fmtTime, plural, countAr } from './ui.js';
 import * as P from './views_patient.js';
-import * as B from './views_booking.js';
 import * as LG from './views_login.js';
 
-let _N = null, _AD = null, _M = null, _A = null;
+let _N = null, _AD = null, _M = null, _A = null, _B = null;
 const nurseV = () => (_N || (_N = import('./views_nurse.js')));
 const adminV = () => (_AD || (_AD = import('./views_admin.js')));
 const moreV = () => (_M || (_M = import('./views_patient_more.js')));
 const accV = () => (_A || (_A = import('./views_account.js')));
+const bookV = () => (_B || (_B = import('./views_booking.js')));
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -37,7 +38,7 @@ async function route() {
   else if (p0 === 'services') { view = P.services(null, query); nav = 'services'; }
   else if (p0 === 'service') { view = P.serviceDetail(parts[1]); nav = 'services'; }
   else if (p0 === 'nurses') { view = P.nurses(null, query); nav = 'services'; }
-  else if (p0 === 'book') { view = B.booking({ id: parts[1] }, query); nav = 'services'; }
+  else if (p0 === 'book') { const B = await bookV(); view = B.booking({ id: parts[1] }, query); nav = 'services'; }
   else if (p0 === 'record') { view = P.record(parts.slice(1), query); nav = 'account'; }
   else if (p0 === 'orders') { view = P.orders(); nav = 'orders'; }
   else if (p0 === 'track') { view = P.track(parts[1]); nav = 'orders'; }
@@ -443,9 +444,9 @@ const ACT = {
   },
 
   /* الحجز */
-  pickService(el) { const d = B.ensureDraft(); d.serviceId = el.dataset.id; d.step = 1; S.save(); rerender(); },
+  pickService(el) { const d = D.ensureDraft(); d.serviceId = el.dataset.id; d.step = 1; S.save(); rerender(); },
   mode(el) {
-    const d = B.ensureDraft();
+    const d = D.ensureDraft();
     d.mode = el.dataset.v;
     if (d.mode === 'now') d.slot = '';
     /* بنختار أقرب موعد متاح تلقائيًا عشان «التالي» يبقى جاهز فعلًا */
@@ -460,27 +461,27 @@ const ACT = {
     }
     S.save(); rerender();
   },
-  day(el) { const d = B.ensureDraft(); d.day = +el.dataset.v; S.save(); rerender(); },
+  day(el) { const d = D.ensureDraft(); d.day = +el.dataset.v; S.save(); rerender(); },
   slotGone() { toast('الموعد ده عدّى — اختار موعد تاني', 'err'); },
-  slot(el) { const d = B.ensureDraft(); d.slot = el.dataset.v; S.save(); rerender(); },
-  pickAddress(el) { const d = B.ensureDraft(); d.addressId = el.dataset.id; S.save(); rerender(); },
+  slot(el) { const d = D.ensureDraft(); d.slot = el.dataset.v; S.save(); rerender(); },
+  pickAddress(el) { const d = D.ensureDraft(); d.addressId = el.dataset.id; S.save(); rerender(); },
   newAddress() { openAddressForm(); },
   editAddress(el) { openAddressForm(el.dataset.id); },
   delAddress(el) { confirmSheet({ title: 'حذف العنوان', text: 'هيتحذف العنوان من حسابك.', danger: true, okText: 'حذف', onOk() { S.removeAddress(el.dataset.id); rerender(); toast('اتحذف', 'ok'); } }); },
   newFamily() { openFamilyForm(); },
   delFamily(el) { S.removeFamily(el.dataset.id); rerender(); toast('اتحذف', 'ok'); },
   forSelf(el) {
-    const d = B.ensureDraft(); d.patient.forSelf = el.dataset.v === '1';
+    const d = D.ensureDraft(); d.patient.forSelf = el.dataset.v === '1';
     if (d.patient.forSelf) { d.patient.name = state.user.name; d.patient.age = 22; }
     S.save(); rerender();
   },
   pickFamily(el) {
     const f = state.family.find(x => x.id === el.dataset.id); if (!f) return;
-    const d = B.ensureDraft(); d.patient.name = f.name; d.patient.age = f.age; d.patient.gender = f.gender; d.patient.notes = f.notes || '';
+    const d = D.ensureDraft(); d.patient.name = f.name; d.patient.age = f.age; d.patient.gender = f.gender; d.patient.notes = f.notes || '';
     S.save(); rerender(); toast('تم اختيار ' + f.name, 'ok');
   },
   next(el) {
-    const d = B.ensureDraft();
+    const d = D.ensureDraft();
     const step = d.step || 0;
     if (step === 0 && !d.serviceId) return toast('اختار الخدمة الأول', 'err');
     if (step === 1 && d.mode === 'scheduled' && !d.slot) return toast('اختار ميعاد', 'err');
@@ -495,27 +496,27 @@ const ACT = {
     }
     d.step = Math.min(4, step + 1); S.save(); rerender();
   },
-  back() { const d = B.ensureDraft(); d.step = Math.max(0, (d.step || 0) - 1); S.save(); rerender(); },
-  pay(el) { const d = B.ensureDraft(); d.payment = el.dataset.v; S.save(); rerender(); },
+  back() { const d = D.ensureDraft(); d.step = Math.max(0, (d.step || 0) - 1); S.save(); rerender(); },
+  pay(el) { const d = D.ensureDraft(); d.payment = el.dataset.v; S.save(); rerender(); },
   payLocked() { toast('الدفع بالبطاقة مش متاح دلوقتي — هيتفعّل قريبًا', 'err'); },
   applyPromo() {
-    const d = B.ensureDraft(); const el = $('[data-t="promo-input"]');
+    const d = D.ensureDraft(); const el = $('[data-t="promo-input"]');
     d.promo = (el.value || '').trim().toUpperCase(); S.save();
     const q = S.quote({ serviceId: d.serviceId, areaId: (state.addresses.find(a => a.id === d.addressId) || {}).area || state.areaId, mode: d.mode, at: new Date().toISOString(), promo: d.promo });
     toast(q.discount ? 'الخصم اتطبق: ' + money(q.discount) : 'الكود مش صالح', q.discount ? 'ok' : 'err');
     rerender();
   },
   confirmBooking() {
-    const d = B.ensureDraft();
+    const d = D.ensureDraft();
     if (!d.terms) return toast('لازم توافق على الشروط الأول', 'err');
     if (!d.serviceId) return toast('اختار الخدمة الأول', 'err');
-    const at = d.mode === 'now' ? new Date().toISOString() : B.slotDate(d);
+    const at = d.mode === 'now' ? new Date().toISOString() : D.slotDate(d);
     const areaId = (state.addresses.find(a => a.id === d.addressId) || {}).area || state.areaId;
     const q = S.quote({ serviceId: d.serviceId, nurseId: d.nurseId, areaId, mode: d.mode, at, promo: d.promo });
     if (d.payment === 'card' || d.payment === 'wallet') return toast('الطريقة دي مش متاحة دلوقتي — اختار كاش عند الزيارة أو رصيد Nurse', 'err');
     if (d.payment === 'vcash' && S.walletBalance() < q.total) return toast('الرصيد مش كافي — اختار طريقة دفع تانية', 'err');
     if (d.payment === 'vcash') S.addWallet(-q.total, 'خصم حجز ' + S.serviceOf(d.serviceId).ar);
-    const b = S.newBooking({ ...d, at, patient: d.patient });
+    const b = S.newBooking({ ...d, at, patient: d.patient, price: q });
     state.draft = null; S.save();
     toast('تم الحجز — كود الزيارة ' + b.code, 'ok');
     location.hash = '#/track/' + b.id;
@@ -814,7 +815,7 @@ document.addEventListener('submit', (e) => {
 document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.matches('[data-field]')) {
-    const d = B.ensureDraft();
+    const d = D.ensureDraft();
     const [k1, k2] = t.dataset.field.split('.');
     if (k2) d[k1][k2] = t.type === 'number' ? +t.value : t.value;
     else d[k1] = t.type === 'checkbox' ? t.checked : t.value;
@@ -831,14 +832,14 @@ document.addEventListener('input', (e) => {
     }, 220);
   } else if (t.matches('[data-rx]')) {
     const f = t.files && t.files[0];
-    const d = B.ensureDraft();
+    const d = D.ensureDraft();
     if (f) { d.prescription = { name: f.name, size: f.size }; S.save(); const lab = $('[data-t="rx-name"]'); if (lab) lab.textContent = 'مرفق: ' + f.name; toast('تم إرفاق الملف', 'ok'); }
   }
 });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.matches('[data-field="terms"]')) { const d = B.ensureDraft(); d.terms = t.checked; S.save(); rerender(); }
+  if (t.matches('[data-field="terms"]')) { const d = D.ensureDraft(); d.terms = t.checked; S.save(); rerender(); }
 });
 
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
