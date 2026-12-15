@@ -3,8 +3,8 @@ import { icon, esc } from './ui.js';
 
 export function landing() {
   const shots = [
-    { src: 'assets/landing_home.jpg', t: 'الرئيسية', d: 'الخدمات، حجزك الجاي، وطلب زيارة في دقيقة.' },
-    { src: 'assets/landing_booking.jpg', t: 'الحجز', d: 'السعر ظاهر قبل التأكيد، وتختار الميعاد بنفسك.' },
+    { src: 'assets/landing_home.jpg', t: 'الرئيسية', d: 'الخدمات، وحالة الحجز القادم، والوصول السريع للطلب.' },
+    { src: 'assets/landing_booking.jpg', t: 'الحجز', d: 'السعر قبل التأكيد، واختيار اليوم والساعة.' },
     { src: 'assets/landing_nurse.jpg', t: 'لوحة الممرض', d: 'الطلبات، الجدول، والأرباح في مكان واحد.' }
   ];
   return `
