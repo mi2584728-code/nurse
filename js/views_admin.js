@@ -53,6 +53,7 @@ export function adminApprovals() {
         ${Object.entries(a.docs).map(([k, v]) => `<span class="chip chip-sm ${v === 'uploaded' ? 'active' : ''}">${k === 'licence' ? 'كارنيه' : k === 'nationalId' ? 'رقم قومي' : 'شهادة'} ${v === 'uploaded' ? '✓' : '✗'}</span>`).join('')}
       </div>
       ${a.note ? `<p class="tiny mt-2">${esc(a.note)}</p>` : ''}
+      ${a.reviewedAt ? `<p class="tiny mt-2" data-t="review-${a.id}">${a.status === 'approved' ? 'اتقبلت' : 'اترفضت'} بواسطة ${esc(a.reviewedBy || 'مسؤول الجودة')} · ${fmtDate(a.reviewedAt)} · المستندات وقت القرار: ${arDigits(Object.values(a.reviewedDocs || a.docs).filter(v => v === 'uploaded').length)} من ${arDigits(Object.keys(a.reviewedDocs || a.docs).length)}</p>` : ''}
       ${a.status === 'pending' ? `<div class="row mt-2" style="gap:8px">
         <button class="btn btn-outline btn-sm grow" data-act="rejectNurse" data-id="${a.id}" data-t="reject-${a.id}">رفض</button>
         <button class="btn btn-primary btn-sm grow" data-act="approveNurse" data-id="${a.id}" data-t="approve-${a.id}">موافقة</button></div>` : ''}
