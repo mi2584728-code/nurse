@@ -441,14 +441,14 @@ export function track(id) {
     : 'الحجز ملغي';
   return `
   <div class="row-between mb-2"><h1 class="h1">تتبّع الزيارة</h1><span class="badge badge-${st.tone}" data-t="track-status">${st.ar}</span></div>
-  <div class="map-box mb-2" data-t="track-map">
+  ${b.status === 'cancelled' ? `<div class="card card-flat mb-2" data-t="track-cancelled-note"><div class="row" style="gap:10px"><span class="ic" style="width:36px;height:36px;border-radius:11px;background:#fdecec;display:grid;place-items:center;color:var(--red)">${icon('alert')}</span><div><div class="strong">الحجز ملغي</div><div class="tiny">الزيارة دي مش هتحصل. لو محتاج زيارة جديدة، تقدر تحجز من الرئيسية.</div></div></div></div>` : `<div class="map-box mb-2" data-t="track-map">
     <svg class="route" viewBox="0 0 320 170" preserveAspectRatio="none" aria-hidden="true">
       <path d="M20 140 C 90 130, 100 70, 170 70 S 250 40, 300 30" fill="none" stroke="#12a094" stroke-width="3" stroke-dasharray="7 6" stroke-linecap="round"/>
       <circle cx="20" cy="140" r="6" fill="#0b6b66"/><circle cx="300" cy="30" r="7" fill="#e4572e"/>
     </svg>
     <div class="map-note" data-t="map-note">رسم توضيحي — مفيش تتبّع مباشر</div>
     <div class="eta-pill" data-t="eta">${etaText}</div>
-  </div>
+  </div>`}
 
   <div class="card mb-2${b.status === 'enroute' ? ' enroute-card' : ''}" data-t="nurse-card">
     ${b.status === 'enroute' ? `<div class="enroute-strip" data-t="enroute-card">${icon('pin')}
@@ -471,7 +471,7 @@ export function track(id) {
       const refundEv = (b.timeline || []).find(x => x.k === 'refund');
       return `<div data-t="track-cancel-money">
         <div class="row-between"><span class="tiny">حالة الحجز</span><b class="red">ملغي</b></div>
-        ${feeEv ? `<div class="row-between mt-1"><span class="tiny">خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><b>- ${money(feeEv.amount)}</b></div>` : ''}
+        ${feeEv ? `<div class="row-between mt-1"><span class="tiny">خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><b>−${money(feeEv.amount)}</b></div>` : ''}
         ${refundEv ? `<div class="row-between mt-1"><span class="tiny">اترجّع لرصيد Nurse</span><b>${money(refundEv.amount)}</b></div>` : '<p class="tiny mt-1">مفيش مبلغ مدفوع على الحجز ده، فمفيش استرجاع.</p>'}
       </div>`;
     })() : `<div class="row-between">
@@ -487,6 +487,7 @@ export function track(id) {
     <div class="row-between mb-2"><h2 class="h2">حالة الزيارة</h2><span class="tiny">${esc(s.ar)}</span></div>
     <div class="tl">
       ${[['searching', 'تم إرسال الطلب', 'بنبعت طلبك لأقرب الممرضين المتاحين.'], ['accepted', 'الممرض وافق', 'الممرض هيتحرك في الميعاد المحدد.'], ['enroute', 'في الطريق', 'الممرض اتحرك ناحية العنوان.'], ['arrived', 'وصل الباب', 'قول له كود الزيارة قبل ما تدخله.'], ['inprogress', 'الزيارة جارية', 'الممرض بيعمل الخدمة ويسجل الملاحظات.'], ['completed', 'خلصت', 'التقرير جاهز وتقدر تقيّم.']]
+        .filter(([k]) => b.status !== 'cancelled' || (b.timeline || []).some(x => x.k === k))
         .map(([k, t, d]) => {
           const i = flow.indexOf(k);
           const cls = i < idx ? 'done' : i === idx ? 'now' : '';
