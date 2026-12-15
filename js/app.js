@@ -651,7 +651,7 @@ const ACT = {
   payPayout(el) {
     const p = state.admin.payouts.find(x => x.id === el.dataset.id); if (!p) return;
     p.status = 'paid';
-    if (p.nurseId === 'me') { state.nurse.earnings.paid += p.amount; const own = state.nurse.payouts.find(x => x.id === p.id); if (own) own.status = 'paid'; }
+    if (p.nurseId === 'me') { const own = state.nurse.payouts.find(x => x.id === p.id); if (own) own.status = 'paid'; }
     S.log(`تم تحويل مبلغ ${p.amount} ج.م إلى ${p.name}`); S.save(); toast('تم تأكيد التحويل', 'ok'); rerender();
   },
   toggleService(el) {
