@@ -5,6 +5,7 @@ import * as D from './draft.js';
 import { icon, esc, money, arDigits, toast, openSheet, closeSheet, confirmSheet, fmtDate, fmtTime, plural, countAr } from './ui.js';
 import * as P from './views_patient.js';
 import * as LG from './views_login.js';
+import { landing } from './views_landing.js';
 
 let _N = null, _AD = null, _M = null, _A = null, _B = null;
 const nurseV = () => (_N || (_N = import('./views_nurse.js')));
@@ -33,7 +34,8 @@ async function route() {
   let view = '';
   let nav = '';
 
-  if (p0 === 'login') { view = LG.login(state.uiLoginError || ''); nav = ''; }
+  if (p0 === 'welcome') { view = landing(); nav = ''; }
+  else if (p0 === 'login') { view = LG.login(state.uiLoginError || ''); nav = ''; }
   else if (!p0) { view = P.home(); nav = 'home'; }
   else if (p0 === 'services') { view = P.services(null, query); nav = 'services'; }
   else if (p0 === 'service') { view = P.serviceDetail(parts[1]); nav = 'services'; }
@@ -107,7 +109,7 @@ function roleOf() {
 }
 
 function shell(navKey, body) {
-  const onLoginPage = (parseHash().parts[0] || '') === 'login';
+  const onLoginPage = ['login', 'welcome'].includes(parseHash().parts[0] || '');
   const area = ALL_AREAS.find(a => a.id === state.areaId) || ALL_AREAS[0];
   const unread = S.unreadCount();
   const role = roleOf();
@@ -145,13 +147,15 @@ let seq = 0;
 export async function render() {
   const my = ++seq;
   const { parts } = parseHash();
-  const onLogin = (parts[0] || '') === 'login';
-  if (!S.session() && !onLogin) { location.replace('#/login'); return; }
+  const p0 = parts[0] || '';
+  const onLogin = p0 === 'login';
+  const onWelcome = p0 === 'welcome';
+  if (!S.session() && !onLogin && !onWelcome) { location.replace('#/welcome'); return; }
   if (S.session() && onLogin && !state.uiLoggingOut) { /* يفضل في صفحة الدخول لحد ما يدوس */ }
   const { html, nav } = await route();
   if (my !== seq) return;
   app.innerHTML = shell(nav, html);
-  if (onLogin) { const tb = document.querySelector('.tabbar'); if (tb) tb.remove(); }
+  if (onLogin || onWelcome) { const tb = document.querySelector('.tabbar'); if (tb) tb.remove(); }
   document.documentElement.setAttribute('data-theme', state.theme);
   document.body.dataset.role = roleOf();
   const v = document.getElementById('view');
