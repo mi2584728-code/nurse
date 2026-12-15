@@ -49,7 +49,7 @@ export function adminApprovals() {
           ${a.specialties && a.specialties.length ? `<div class="tiny">التخصصات: ${a.specialties.map(x => (SERVICES.find(y => y.id === x) || {}).ar || '').filter(Boolean).join('، ')}</div>` : '<div class="tiny">التخصصات مش محددة</div>'}</div></div>
         <span class="badge ${a.status === 'approved' ? 'badge-green' : a.status === 'rejected' ? 'badge-red' : 'badge-amber'}">${a.status === 'approved' ? 'مقبول' : a.status === 'rejected' ? 'مرفوض' : 'قيد المراجعة'}</span></div>
       <div class="row wrap mt-2" style="gap:6px">
-        ${Object.entries(a.docs).map(([k, v]) => `<span class="chip chip-sm ${v === 'uploaded' ? '' : 'active'}">${k === 'licence' ? 'كارنيه' : k === 'nationalId' ? 'رقم قومي' : 'شهادة'} ${v === 'uploaded' ? '✓' : '✗'}</span>`).join('')}
+        ${Object.entries(a.docs).map(([k, v]) => `<span class="chip chip-sm ${v === 'uploaded' ? 'active' : ''}">${k === 'licence' ? 'كارنيه' : k === 'nationalId' ? 'رقم قومي' : 'شهادة'} ${v === 'uploaded' ? '✓' : '✗'}</span>`).join('')}
       </div>
       ${a.note ? `<p class="tiny mt-2">${esc(a.note)}</p>` : ''}
       ${a.status === 'pending' ? `<div class="row mt-2" style="gap:8px">
