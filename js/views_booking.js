@@ -172,7 +172,7 @@ function stepPay(d) {
       ${q.areaFee ? `<div class="price-line"><span>فرق المنطقة</span><span>${money(q.areaFee)}</span></div>` : ''}
       ${q.urgentFee ? `<div class="price-line"><span>استعجال</span><span>${money(q.urgentFee)}</span></div>` : ''}
       ${q.nightFee ? `<div class="price-line"><span>زيادة ليلية</span><span>${money(q.nightFee)}</span></div>` : ''}
-      ${q.discount ? `<div class="price-line discount"><span>خصم</span><span>- ${money(q.discount)}</span></div>` : ''}
+      ${q.discount ? `<div class="price-line discount"><span>خصم</span><span>−${money(q.discount)}</span></div>` : ''}
       <div class="price-line total"><span>الإجمالي</span><span data-t="pay-total">${money(q.total)}</span></div>
     </div>
     <label class="checkline"><input type="checkbox" data-t="terms" ${d.terms ? 'checked' : ''} data-field="terms">
