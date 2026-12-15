@@ -76,7 +76,7 @@ export const nf = new Intl.NumberFormat('ar-EG');
 function arFormat(v, decimals = 0) {
   const x = Number(v);
   if (!isFinite(x)) return '—';
-  const neg = x < 0 ? '-' : '';
+  const neg = x < 0 ? '−' : ''; /* إشارة سالبة واحدة في كل الموقع */
   const fixed = Math.abs(x).toFixed(decimals);
   const [intPart, fracPart] = fixed.split('.');
   const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
