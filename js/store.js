@@ -204,8 +204,6 @@ function seed() {
         { id: 'AP-303', name: 'أ. شيماء فؤاد', exp: 3, specialties: ['vitals', 'blood-sample'], areas: ['maadi'], at: daysAgo(2), status: 'pending', docs: { licence: 'uploaded', nationalId: 'uploaded', degree: 'uploaded' }, note: '' }
       ],
       disputes: [
-        { id: 'DS-77', bookingId: 'BK-10240', reason: 'الممرض متأخر جدًا', text: 'الممرض اتأخر ٤٠ دقيقة عن الميعاد.', at: daysAgo(1), status: 'open', amount: 200 },
-        { id: 'DS-78', bookingId: 'BK-10239', reason: 'المبلغ مختلف', text: 'دفعت أكتر من السعر اللي ظهر لي.', at: daysAgo(3), status: 'resolved', amount: 100, resolution: 'تم استرجاع ٢٠ ج.م كرصيد.' }
       ],
       payouts: [
         { id: 'PO-2040', nurseId: 'n1', name: 'أ. مروة عبد الرحمن', amount: 2140, at: daysAgo(2), status: 'pending' },
@@ -568,6 +566,48 @@ export function nurseVisitCount(n) {
 export function nurseWeekNet() {
   const since = Date.now() - 7 * 86400000;
   return nurseCompleted().filter(b => new Date(b.at).getTime() >= since).reduce((t, b) => t + nurseNet(b), 0);
+}
+
+/* استرجاع زيارة: بيحصل مرة واحدة بس — مربوط بالزيارة نفسها، مش بالزرار */
+export function refundBooking(bookingId, note = '') {
+  const b = bookingById(bookingId);
+  if (!b) return { ok: false, why: 'notfound' };
+  if (b.refundedAt) return { ok: false, why: 'already' };
+  const amount = (b.price && b.price.total) || b.paidAmount || 0;
+  if (amount <= 0) return { ok: false, why: 'noamount' };
+  b.refundedAt = nowISO();
+  b.refundAmount = amount;
+  addWallet(amount, 'استرجاع زيارة ' + b.id + (note ? ' — ' + note : ''), b.id);
+  notify('تم استرجاع مبلغ الزيارة', `اترجّع ${arDigits(amount)} ج.م لرصيدك على زيارة ${b.id}.`, 'refund', '#/account');
+  save();
+  return { ok: true, amount };
+}
+
+/* حل الشكوى: القرار عند الأدمن بس، والاسترجاع كامل ومرة واحدة */
+export function resolveDispute(disputeId, decision, by = 'مسؤول الجودة') {
+  const d = (state.admin.disputes || []).find(x => x.id === disputeId);
+  if (!d) return { ok: false, why: 'notfound' };
+  if (d.status !== 'open') return { ok: false, why: 'closed' };
+  let refund = null;
+  if (decision === 'refund') {
+    refund = refundBooking(d.bookingId, 'شكوى ' + d.id);
+    if (!refund.ok) {
+      if (refund.why === 'already') { d.status = 'resolved'; d.resolution = 'المبلغ كان اترجّع قبل كده — مفيش استرجاع تاني.'; d.reviewedBy = by; d.reviewedAt = nowISO(); save(); return { ok: false, why: 'already' }; }
+      return { ok: false, why: refund.why };
+    }
+    d.status = 'resolved';
+    d.resolution = `استرجاع كامل ${arDigits(refund.amount)} ج.م لرصيد المريض.`;
+  } else {
+    d.status = 'resolved';
+    d.resolution = 'الشكوى اترفضت بعد المراجعة.';
+    notify('نتيجة الشكوى', `شكوى الزيارة ${d.bookingId}: ${d.resolution}`, 'dispute', '#/orders');
+  }
+  d.reviewedBy = by;
+  d.reviewedAt = nowISO();
+  const bk = bookingById(d.bookingId);
+  if (bk) { bk.dispute = { id: d.id, status: d.status, resolution: d.resolution }; }
+  save();
+  return { ok: true, refund };
 }
 
 export function requestPayout() {
