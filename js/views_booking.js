@@ -54,7 +54,7 @@ function stepTime(d) {
   const nextSlot = available[0];
   return `<div class="stack">
     <div class="card"><div class="row"><div class="svc-icon">${icon(CATEGORIES.find(c => c.id === s.cat).icon)}</div>
-      <div class="grow"><div class="strong">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة · من ${money(priceOf(s.id))}</div></div></div></div>
+      <div class="grow"><div class="strong">${esc(s.ar)}</div><div class="tiny">${arDigits(s.dur)} دقيقة · سعر الخدمة ${money(priceOf(s.id))}</div></div></div></div>
     <p class="sub">الزيارة إمتى؟</p>
     <div class="grid grid-2">
       <button class="option-card" data-act="mode" data-v="now" aria-pressed="${d.mode === 'now'}" data-t="mode-now">
