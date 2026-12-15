@@ -512,6 +512,7 @@ const ACT = {
     if (!d.serviceId) return toast('اختار الخدمة الأول', 'err');
     const at = d.mode === 'now' ? new Date().toISOString() : D.slotDate(d);
     const areaId = (state.addresses.find(a => a.id === d.addressId) || {}).area || state.areaId;
+    if (!S.areaActive(areaId)) return toast('المنطقة دي متوقفة مؤقتًا — اختار عنوان في منطقة تانية', 'err');
     const q = S.quote({ serviceId: d.serviceId, nurseId: d.nurseId, areaId, mode: d.mode, at, promo: d.promo });
     if (d.payment === 'card' || d.payment === 'wallet') return toast('الطريقة دي مش متاحة دلوقتي — اختار كاش عند الزيارة أو رصيد Nurse', 'err');
     if (d.payment === 'vcash' && S.walletBalance() < q.total) return toast('الرصيد مش كافي — اختار طريقة دفع تانية', 'err');
