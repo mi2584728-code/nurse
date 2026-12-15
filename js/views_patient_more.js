@@ -73,6 +73,16 @@ export function receipt(id) {
     ${b.tip ? `<div class="price-line"><span>بقشيش</span><span>${money(b.tip)}</span></div>` : ''}
     <div class="price-line total"><span>الإجمالي</span><span data-t="receipt-total">${money(b.price.total)}</span></div>
     <div class="price-line"><span>طريقة الدفع</span><b>${payName(b.payment)}</b></div>
+    ${(() => {
+      if (b.status !== 'cancelled') return '';
+      const fee = (b.timeline || []).find(x => x.k === 'fee');
+      const refund = (b.timeline || []).find(x => x.k === 'refund');
+      return `<div class="divider"></div>
+      <div class="price-line"><span>حالة الحجز</span><b class="red" data-t="receipt-status">ملغي${b.cancelReason ? ' — ' + esc(b.cancelReason) : ''}</b></div>
+      ${fee ? `<div class="price-line"><span>خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><span data-t="receipt-fee">- ${money(fee.amount)}</span></div>` : ''}
+      ${refund ? `<div class="price-line"><span>اترجّع لرصيد Nurse</span><span data-t="receipt-refund">${money(refund.amount)}</span></div>` : ''}
+      ${(fee || refund) ? '' : '<p class="tiny mt-1">مفيش مبلغ مدفوع على الحجز ده، فمفيش استرجاع.</p>'}`;
+    })()}
     <p class="tiny mt-3">إيصال من نسخة عرض تجريبية — مش مستند ضريبي ومفيش أي مبلغ حقيقي اتحصل.</p>
   </div>`;
 }
