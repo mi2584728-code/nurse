@@ -1,6 +1,6 @@
 /* شاشات المريض: الرئيسية، الخدمات، تفاصيل الخدمة، الممرضين، ملف الممرض. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, FAQ, REVIEWS, REVIEW_TAGS, BRAND, PROMOS, CANCEL_FEE_PCT } from './data.js';
-import { state, serviceOf, nurseOf, areaOf, quote, bookingById, STATUS, toggleFav, priceOf, serviceActive, activeServices, nursesList, walletBalance, nurseVisitCount } from './store.js';
+import { state, serviceOf, nurseOf, areaOf, quote, bookingById, STATUS, toggleFav, priceOf, serviceActive, activeServices, nursesList, walletBalance, nurseVisitCount, nurseRating, nurseReviews } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtDateY, fmtTime, stars, avatar, emptyState, countAr, plural } from './ui.js';
 import { humanLeft } from './app.js';
 
@@ -107,7 +107,7 @@ export function home() {
     ${pool.slice(0, 5).map(n => `
       <a class="card" href="#/nurse/${n.id}" style="width:200px;flex:0 0 auto" data-t="home-nurse-${n.id}">
         <div class="row">${avatar(n)}<div><div class="strong" style="font-size:13px">${esc(n.name)}</div>
-        <div class="tiny">${stars(n.rating)} ${num(n.rating)} · ${arDigits(nurseVisitCount(n))} زيارة</div></div></div>
+        <div class="tiny">${nurseRating(n) ? stars(nurseRating(n)) + ' ' + num(nurseRating(n)) : 'من غير تقييم'} · ${arDigits(nurseVisitCount(n))} زيارة</div></div></div>
         <div class="row wrap mt-2" style="gap:4px">${(n.tags || []).slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
       </a>`).join('')}
   </div>
@@ -221,7 +221,7 @@ export function serviceDetail(id) {
     <a class="nurse" href="#/nurse/${n.id}" data-t="svc-nurse-${n.id}">
       ${avatar(n)}
       <div class="grow"><div class="strong">${esc(n.name)} ${n.status === 'now' ? '<span class="badge badge-green">متاح</span>' : ''}</div>
-        <div class="tiny">${stars(n.rating)} ${num(n.rating)} · ${arDigits(n.exp)} سنة خبرة · يرد في ${arDigits(n.response)} د</div></div>
+        <div class="tiny">${nurseRating(n) ? stars(nurseRating(n)) + ' ' + num(nurseRating(n)) : 'من غير تقييم'} · ${arDigits(n.exp)} سنة خبرة · يرد في ${arDigits(n.response)} د</div></div>
       <div class="price-tag">${money(Math.round(priceOf(s.id) * n.priceFactor))}</div>
     </a>`).join('')}</div>`
     : `<div class="banner banner-warn">${icon('alert')}<span>مفيش ممرض متاح للخدمة دي في ${esc(area.ar)} دلوقتي — غيّر المنطقة من أعلى الصفحة أو كلّم الدعم.</span></div>`}
@@ -301,7 +301,7 @@ export function nurses(params, query) {
         ${avatar({ ...n, status: '' })}
         <div class="grow">
           <div class="strong">${esc(n.name)}</div>
-          <div class="tiny">${stars(n.rating)} ${num(n.rating)} (${arDigits(n.reviews)}) · <span class="nowrap">${countAr(n.exp, ['سنة خبرة', 'سنتين خبرة', 'سنين خبرة', 'سنة خبرة'])}</span></div>
+          <div class="tiny">${nurseRating(n) ? stars(nurseRating(n)) + ' ' + num(nurseRating(n)) : 'من غير تقييم'} (${arDigits(n.reviews)}) · <span class="nowrap">${countAr(n.exp, ['سنة خبرة', 'سنتين خبرة', 'سنين خبرة', 'سنة خبرة'])}</span></div>
           <div class="nurse-tags">${(n.tags || []).slice(0, 2).map(t => `<span class="chip chip-sm">${esc(t)}</span>`).join('')}</div>
         </div>
         <div class="nurse-price">${serviceId
@@ -326,7 +326,7 @@ export function nurseProfile(id) {
       <div class="grow">
         <h1 class="h2" data-t="nurse-name">${esc(n.name)}</h1>
         <div class="verified">${icon('badge')} موثّق — كارنيه تمريض وبطاقة رقم قومي</div>
-        <div class="tiny mt-1">${stars(n.rating)} <b>${num(n.rating)}</b> · ${arDigits(n.reviews)} تقييم · ${arDigits(nurseVisitCount(n))} زيارة</div>
+        <div class="tiny mt-1">${nurseRating(n) ? stars(nurseRating(n)) + ' <b>' + num(nurseRating(n)) + '</b> · ' + arDigits(nurseReviews(n)) + ' تقييم' : 'من غير تقييم لسه'} · ${arDigits(nurseVisitCount(n))} زيارة</div>
       </div>
       <button class="icon-btn" data-act="fav" data-id="${n.id}" aria-label="حفظ في المفضلة" aria-pressed="${fav}" data-t="fav-btn">${fav ? '♥' : '♡'}</button>
     </div>
@@ -457,7 +457,7 @@ export function track(id) {
     <div class="row-between">
       <div class="row">${n ? avatar(n) : '<div class="avatar" style="background:#c9860a">؟</div>'}
         <div><div class="strong">${n ? esc(n.name) : 'بنحاول نلاقي ممرض'}</div>
-        <div class="tiny">${n ? stars(n.rating) + ' ' + num(n.rating) + ' · ' + arDigits(nurseVisitCount(n)) + ' زيارة' : 'الطلب بيتبعت لأقرب الممرضين'}</div></div>
+        <div class="tiny">${n ? (nurseRating(n) ? stars(nurseRating(n)) + ' ' + num(nurseRating(n)) + ' · ' : '') + arDigits(nurseVisitCount(n)) + ' زيارة' : 'الطلب بيتبعت لأقرب الممرضين'}</div></div>
       </div>
       <div class="row" style="gap:6px">
         ${b.status === 'cancelled' ? '' : n ? `<button class="btn btn-ghost btn-sm" data-act="chat" data-id="${b.id}" data-t="chat-btn">${icon('chat')} راسل الممرض</button>
