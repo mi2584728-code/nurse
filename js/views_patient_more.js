@@ -69,7 +69,7 @@ export function receipt(id) {
     ${b.price.nightFee ? `<div class="price-line"><span>زيادة الليل</span><span>${money(b.price.nightFee)}</span></div>` : ''}
     ${b.price.urgentFee ? `<div class="price-line"><span>استعجال</span><span>${money(b.price.urgentFee)}</span></div>` : ''}
     ${b.price.nurseAdj ? `<div class="price-line"><span>فرق خبرة الممرض</span><span>${money(b.price.nurseAdj)}</span></div>` : ''}
-    ${b.price.discount ? `<div class="price-line discount"><span>خصم ${esc(b.promo || '')}</span><span>- ${money(b.price.discount)}</span></div>` : ''}
+    ${b.price.discount ? `<div class="price-line discount"><span>خصم ${esc(b.promo || '')}</span><span>−${money(b.price.discount)}</span></div>` : ''}
     ${b.tip ? `<div class="price-line"><span>بقشيش</span><span>${money(b.tip)}</span></div>` : ''}
     <div class="price-line total"><span>الإجمالي</span><span data-t="receipt-total">${money(b.price.total)}</span></div>
     <div class="price-line"><span>طريقة الدفع</span><b>${payName(b.payment)}</b></div>
@@ -79,7 +79,7 @@ export function receipt(id) {
       const refund = (b.timeline || []).find(x => x.k === 'refund');
       return `<div class="divider"></div>
       <div class="price-line"><span>حالة الحجز</span><b class="red" data-t="receipt-status">ملغي${b.cancelReason ? ' — ' + esc(b.cancelReason) : ''}</b></div>
-      ${fee ? `<div class="price-line"><span>خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><span data-t="receipt-fee">- ${money(fee.amount)}</span></div>` : ''}
+      ${fee ? `<div class="price-line"><span>خصم إلغاء ${arDigits(CANCEL_FEE_PCT)}٪</span><span data-t="receipt-fee">−${money(fee.amount)}</span></div>` : ''}
       ${refund ? `<div class="price-line"><span>اترجّع لرصيد Nurse</span><span data-t="receipt-refund">${money(refund.amount)}</span></div>` : ''}
       ${(fee || refund) ? '' : '<p class="tiny mt-1">مفيش مبلغ مدفوع على الحجز ده، فمفيش استرجاع.</p>'}`;
     })()}
