@@ -664,7 +664,7 @@ const ACT = {
     const value = +(($('[data-t="new-promo-value"]') || {}).value || 0);
     if (!code || !value) return toast('اكتب الكود والقيمة', 'err');
     if (state.admin.promos.some(p => p.code === code)) return toast('الكود موجود بالفعل', 'err');
-    state.admin.promos.push({ code, type: 'pct', value, max: 100, min: 100, ar: `خصم ${value}٪`, active: true, uses: 0 });
+    state.admin.promos.push({ code, type: 'pct', value, ar: `خصم ${arDigits(value)}٪ على أي حجز`, active: true, uses: 0 });
     S.log('تم إضافة كود خصم ' + code); S.save(); toast('تم إضافة الكود', 'ok'); rerender();
   },
   toggleServiceArea(el) {
