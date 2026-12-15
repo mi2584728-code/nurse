@@ -68,7 +68,12 @@ function weekSummary() {
   const since = Date.now() - 7 * 86400000;
   const done = state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed' && new Date(b.at).getTime() >= since);
   /* صافي كل زيارة = إجماليها ناقص العمولة اللي اتسجلت عليها وقتها — مش بنسبة النهاردة */
-  const netOf = b => (b.price.total || 0) - ((b.price && b.price.commission) || 0);
+  const netOf = b => {
+    const t = (b.price && b.price.total) || 0;
+    const cm = (b.price && b.price.commission != null) ? b.price.commission
+      : Math.round(t * (state.admin.commission || 20) / 100); // حجز قديم مالوش عمولة مسجلة
+    return t - cm;
+  };
   const earned = done.reduce((t, b) => t + netOf(b), 0);
   const rated = done.filter(b => b.rating && b.rating.stars);
   const avg = rated.length ? rated.reduce((t, b) => t + b.rating.stars, 0) / rated.length : null;
@@ -222,7 +227,12 @@ export function nurseVisit(id) {
 
 /* سجل شهري: الزيارات المكتملة مجمّعة بالشهر، وصافي كل شهر بعد العمولة */
 function monthLog() {
-  const netOf = b => (b.price.total || 0) - ((b.price && b.price.commission) || 0);
+  const netOf = b => {
+    const t = (b.price && b.price.total) || 0;
+    const cm = (b.price && b.price.commission != null) ? b.price.commission
+      : Math.round(t * (state.admin.commission || 20) / 100); // حجز قديم مالوش عمولة مسجلة
+    return t - cm;
+  };
   const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const map = new Map();
   state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed').forEach(b => {
