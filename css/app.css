@@ -572,3 +572,13 @@ button.card{width:100%;text-align:start;cursor:pointer;font:inherit;color:inheri
   [data-t="rec-vitals-table"] th,[data-t="rec-vitals-table"] td{padding:5px 4px;font-size:10.5px}
   [data-t="rec-visits"] .row-between{break-inside:avoid}
 }
+
+/* صفحة الترحيب العامة */
+.landing{max-width:960px;margin:0 auto;padding:8px 0 24px}
+.land-hero{padding:18px 16px 16px;border-radius:20px;background:linear-gradient(160deg,var(--mint-50),transparent 70%);border:1px solid var(--line-2)}
+.land-hero .h1{font-size:26px;line-height:1.35}
+.land-shots{display:grid;gap:14px;grid-template-columns:1fr}
+.land-shot{margin:0;border:1px solid var(--line-2);border-radius:16px;overflow:hidden;background:var(--surface,#fff);box-shadow:0 6px 20px rgba(11,107,102,.07)}
+.land-shot img{display:block;width:100%;height:auto}
+.land-shot figcaption{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-top:1px solid var(--line-2)}
+@media(min-width:760px){.land-shots{grid-template-columns:repeat(3,1fr)}}
