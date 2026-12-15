@@ -92,7 +92,7 @@ export function quote({ serviceId, nurseId, areaId, mode = 'scheduled', at = nul
     discount = p.type === 'pct' ? Math.min(p.max || Infinity, Math.round(subtotal * p.value / 100)) : p.value;
   }
   const total = Math.max(0, subtotal - discount) + (tip || 0);
-  return { base, areaFee, nightFee, urgentFee, nurseAdj, discount, tip: tip || 0, subtotal, total, isNight, commission: Math.round(total * 0.2), dur: svc.dur, promoValid: !!p && discount > 0 };
+  return { base, areaFee, nightFee, urgentFee, nurseAdj, discount, tip: tip || 0, subtotal, total, isNight, commission: Math.round(total * (((state && state.admin && typeof state.admin.commission === 'number') ? state.admin.commission : 20) / 100)), dur: svc.dur, promoValid: !!p && discount > 0 };
 }
 
 function seedNurse() {
