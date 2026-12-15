@@ -109,14 +109,16 @@ function roleOf() {
 }
 
 function shell(navKey, body) {
-  const onLoginPage = ['login', 'welcome'].includes(parseHash().parts[0] || '');
+  const p0shell = parseHash().parts[0] || '';
+  const onLoginPage = ['login', 'welcome'].includes(p0shell);
+  const isWelcome = p0shell === 'welcome';
   const area = ALL_AREAS.find(a => a.id === state.areaId) || ALL_AREAS[0];
   const unread = S.unreadCount();
   const role = roleOf();
   const tabs = TABS[role];
   const roleName = { patient: 'مريض', nurse: 'ممرض', admin: 'إدارة' }[role];
   return `
-  ${state.ribbonHidden ? '' : `<div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><span class="rb-text"><b>نسخة عرض تجريبية</b> — الأسماء والأرقام توضيحية ومفيش أي مدفوعات حقيقية.</span><button class="ribbon-x" data-act="hideRibbon" aria-label="إخفاء التنبيه" data-t="ribbon-x">${icon('x')}</button></div>`}
+  ${state.ribbonHidden ? '' : `<div class="demo-ribbon" data-t="demo-ribbon"><span class="dot"></span><span class="rb-text"><b>نسخة عرض تجريبية</b> — الأسماء والأرقام توضيحية ومفيش أي مدفوعات حقيقية.</span>${isWelcome ? '' : `<button class="ribbon-x" data-act="hideRibbon" aria-label="إخفاء التنبيه" data-t="ribbon-x">${icon('x')}</button>`}</div>`}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="#/" aria-label="Nurse الرئيسية" data-t="brand">
