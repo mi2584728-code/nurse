@@ -719,7 +719,7 @@ function cancelBody(id) {
   const bk = S.bookingById(id);
   const info = bk ? S.cancelFeeInfo(bk) : { paid: 0, fee: 0, refund: 0, moved: false };
   const moneyLine = !info.paid ? 'الدفع كاش عند الزيارة — مفيش مبلغ مدفوع، فمفيش استرجاع.'
-    : info.fee ? `هيترجع لك ${money(info.refund)} على رصيد Nurse (خصم ${arDigits(CANCEL_FEE_PCT)}٪ = ${money(info.fee)} لأن الممرض اتحرك).`
+    : info.fee ? `هيترجع لك ${money(info.refund)} على رصيد Nurse (خصم ${arDigits(CANCEL_FEE_PCT)}٪ = ${money(info.fee)} لأن الممرض قبل الحجز).`
     : `هيترجع لك المبلغ كامل ${money(info.refund)} على رصيد Nurse.`;
   return `<p class="tiny mb-2">اختار سبب الإلغاء، وبعدها هيتأكد قبل ما الحجز يتلغي.</p>
     <div class="card card-flat mb-2" data-t="cancel-money"><div class="row-between"><span class="tiny">اللي هيحصل للفلوس</span></div><p class="tiny" style="color:var(--ink)">${moneyLine}</p></div>
