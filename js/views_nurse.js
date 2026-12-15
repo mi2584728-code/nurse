@@ -279,7 +279,7 @@ export function nurseProfile() {
   <h1 class="h1 mb-2">الملف الشخصي</h1>
   <div class="card">
     <div class="row mb-2">${avatar({ ...n, status: 'now' }, 'avatar-lg')}
-      <div><div class="strong">${esc(n.name)}</div><div class="tiny">${countAr(n.exp, ['سنة خبرة', 'سنتين خبرة', 'سنين خبرة', 'سنة خبرة'])} · ${countAr(nurseVisitCount(n), ['زيارة', 'زيارتين', 'زيارات', 'زيارة'])}</div></div></div>
+      <div><div class="strong">${esc(n.name)}</div><div class="tiny">${countAr(nurseVisitCount(n), ['زيارة', 'زيارتين', 'زيارات', 'زيارة'])}</div></div></div>
     <div class="field"><label class="label" for="n-name">الاسم كما يظهر للمرضى</label>
       <input class="input" id="n-name" data-t="nurse-name-input" value="${esc(n.name)}" data-nurse="name"></div>
     <div class="field"><label class="label" for="n-exp">سنين الخبرة</label>
