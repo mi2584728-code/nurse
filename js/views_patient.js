@@ -242,12 +242,17 @@ export function nurses(params, query) {
   let list = nursesList().filter(n => n.hasPrices !== false).filter(n => (!serviceId || n.specialties.includes(serviceId)) && (!gender || n.gender === gender) && (!night || n.night));
   if (areaOnly) list = list.filter(n => n.areas.includes(state.areaId));
   /* السعر بيظهر بس لما تكون الخدمة معروفة — مفيش رقم افتراضي */
-  const nursePrice = n => serviceId ? Math.round(priceOf(serviceId) * (typeof n.priceFactor === 'number' ? n.priceFactor : 1)) : null;
+  const nursePrice = n => {
+    if (!serviceId) return null;
+    const own = n.pricing ? n.pricing[serviceId] : null;
+    if (typeof own === 'number' && own > 0) return own;
+    return Math.round(priceOf(serviceId) * (typeof n.priceFactor === 'number' ? n.priceFactor : 1));
+  };
   /* من غير خدمة مختارة: أرخص خدمة بيقدمها الممرض فعلًا — مفيش رقم افتراضي */
   const fromPrice = (n) => {
     const factor = typeof n.priceFactor === 'number' ? n.priceFactor : 1;
     const own = Object.values(n.pricing || {}).filter(v => typeof v === 'number' && v > 0);
-    const prices = own.length ? own.map(v => Math.round(v * factor)) : (n.specialties || []).map(id => Math.round(priceOf(id) * factor));
+    const prices = own.length ? own : (n.specialties || []).map(id => Math.round(priceOf(id) * factor));
     return prices.length ? Math.min(...prices) : null;
   };
   const prices = serviceId ? list.map(nursePrice) : [];
