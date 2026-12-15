@@ -637,6 +637,10 @@ const ACT = {
   approveNurse(el) {
     const a = state.admin.approvals.find(x => x.id === el.dataset.id); if (!a) return;
     a.status = 'approved';
+    /* سجل القرار: مين قرر، امتى، وإيه المستندات اللي كانت مرفوعة ساعتها */
+    a.reviewedBy = state.admin.reviewer || 'مسؤول الجودة';
+    a.reviewedAt = new Date().toISOString();
+    a.reviewedDocs = { ...a.docs };
     /* الموافقة لازم توصل لحساب الممرضة نفسها — مش تتسجل عند الأدمن بس */
     if (a.name === state.nurse.name) {
       state.nurse.approved = true;
@@ -647,6 +651,9 @@ const ACT = {
   rejectNurse(el) {
     const a = state.admin.approvals.find(x => x.id === el.dataset.id); if (!a) return;
     a.status = 'rejected';
+    a.reviewedBy = state.admin.reviewer || 'مسؤول الجودة';
+    a.reviewedAt = new Date().toISOString();
+    a.reviewedDocs = { ...a.docs };
     if (a.name === state.nurse.name) {
       state.nurse.approved = false;
       S.notify('طلب التوثيق اترفض', 'راجع مستنداتك وابعت الطلب تاني من صفحة المستندات.', 'approval', '#/nurse/docs');
