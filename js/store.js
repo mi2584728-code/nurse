@@ -194,6 +194,7 @@ function seed() {
     nurse: seedNurse(),
     admin: {
       commission: 20,
+      reviewer: 'مسؤول الجودة',
       promos: PROMOS.map(p => ({ ...p, active: true, uses: 0 })),
       services: SERVICES.map(s => ({ id: s.id, active: true, price: s.price })),
       areasActive: Object.fromEntries(ALL_AREAS.map(a => [a.id, true])),
@@ -248,6 +249,7 @@ state.bookings.forEach(b => {
     b.price = quote({ serviceId: b.serviceId, nurseId: b.nurseId, areaId: (addr && addr.area) || state.areaId, mode: b.mode, at: b.at, promo: b.promo });
   }
 });
+if (state.admin && !state.admin.reviewer) state.admin.reviewer = 'مسؤول الجودة';
 if (typeof state.wallet !== 'number') state.wallet = 250;
 if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new Date().toISOString(), kind: 'topup', amount: state.wallet, note: 'رصيد ترحيبي تجريبي', bookingId: '' }];
 
