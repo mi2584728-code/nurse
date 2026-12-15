@@ -1,6 +1,6 @@
 /* شاشات الممرض: لوحة التحكم، الطلبات، الجدول، الزيارة، الأرباح، الملف، الأسعار، التغطية، المستندات. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, GOVERNORATES } from './data.js';
-import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf } from './store.js';
+import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf, nurseNet, nurseCompleted, nurseEarnedTotal, nursePayoutTotal, nurseBalance, nurseWeekNet } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, confirmSheet, plural, countAr } from './ui.js';
 import { humanLeft } from './app.js';
 
@@ -32,7 +32,7 @@ export function nurseHome() {
   <div class="grid grid-2 mb-2">
     <div class="kpi"><div class="k">طلبات جديدة</div><div class="v" data-t="kpi-requests">${arDigits(pending)}</div><div class="d amber">${pending ? 'مستنية ردك' : 'مفيش طلبات'}</div></div>
     <div class="kpi"><div class="k">زيارات النهاردة</div><div class="v" data-t="kpi-today">${arDigits(today.length)}</div><div class="d">${today.length ? fmtTime(today[0].at) : 'مفيش زيارات'}</div></div>
-    <div class="kpi"><div class="k">أرباح معلّقة</div><div class="v" data-t="kpi-pending-money">${money(n.earnings.pending)}</div><div class="d teal">بعد عمولة المنصة</div></div>
+    <div class="kpi"><div class="k">رصيد متاح</div><div class="v" data-t="kpi-pending-money">${money(nurseBalance())}</div><div class="d teal">من زياراتك المكتملة</div></div>
     <div class="kpi"><div class="k">تقييمك</div><div class="v">${num(n.rating)}</div><div class="d">${stars(n.rating)} ${arDigits(n.reviews)} تقييم</div></div>
   </div>
 
@@ -67,14 +67,8 @@ export function nurseHome() {
 function weekSummary() {
   const since = Date.now() - 7 * 86400000;
   const done = state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed' && new Date(b.at).getTime() >= since);
-  /* صافي كل زيارة = إجماليها ناقص العمولة اللي اتسجلت عليها وقتها — مش بنسبة النهاردة */
-  const netOf = b => {
-    const t = (b.price && b.price.total) || 0;
-    const cm = (b.price && b.price.commission != null) ? b.price.commission
-      : Math.round(t * (state.admin.commission || 20) / 100); // حجز قديم مالوش عمولة مسجلة
-    return t - cm;
-  };
-  const earned = done.reduce((t, b) => t + netOf(b), 0);
+  /* صافي كل زيارة من nurseNet: العمولة المسجلة على الحجز نفسها، مش نسبة النهاردة */
+  const earned = done.reduce((t, b) => t + nurseNet(b), 0);
   const rated = done.filter(b => b.rating && b.rating.stars);
   const avg = rated.length ? rated.reduce((t, b) => t + b.rating.stars, 0) / rated.length : null;
   const people = new Set(done.map(b => b.patient.name)).size;
@@ -227,12 +221,7 @@ export function nurseVisit(id) {
 
 /* سجل شهري: الزيارات المكتملة مجمّعة بالشهر، وصافي كل شهر بعد العمولة */
 function monthLog() {
-  const netOf = b => {
-    const t = (b.price && b.price.total) || 0;
-    const cm = (b.price && b.price.commission != null) ? b.price.commission
-      : Math.round(t * (state.admin.commission || 20) / 100); // حجز قديم مالوش عمولة مسجلة
-    return t - cm;
-  };
+  const netOf = nurseNet;
   const names = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const map = new Map();
   state.bookings.filter(b => b.nurseId === 'me' && b.status === 'completed').forEach(b => {
@@ -248,29 +237,33 @@ function monthLog() {
 
 export function nurseEarnings() {
   const n = me();
-  const rows = n.earnings.history || [];
+  const bal = nurseBalance();
+  const paidOut = nursePayoutTotal(['paid']);
+  const visits = nurseCompleted().sort((a, b) => new Date(b.at) - new Date(a.at));
   return `
   <h1 class="h1 mb-2">الأرباح</h1>
   <div class="card card-pad-lg mb-2">
     <div class="tiny">رصيد قابل للصرف</div>
-    <div class="strong" style="font-size:30px" data-t="balance">${money(n.earnings.pending)}</div>
-    <div class="tiny">بعد خصم عمولة المنصة (${arDigits(state.admin.commission)}٪)</div>
-    <button class="btn btn-primary btn-block mt-2" data-act="payout" data-t="request-payout" ${n.earnings.pending < 100 ? 'aria-disabled="true"' : ''}>طلب صرف</button>
-    <p class="tiny center mt-1">الحد الأدنى للصرف ١٠٠ ج.م — الطلب بيتحول للتحويل خلال ٣ أيام عمل.</p>
+    <div class="strong" style="font-size:30px" data-t="balance">${money(bal)}</div>
+    <div class="tiny">محسوب من زياراتك المكتملة بعد خصم عمولة المنصة${paidOut || nursePayoutTotal(['pending']) ? '، ناقص طلبات الصرف' : ''}</div>
+    <button class="btn btn-primary btn-block mt-2" data-act="payout" data-t="request-payout" ${bal < 100 ? 'aria-disabled="true"' : ''}>طلب صرف</button>
+    <p class="tiny center mt-1">${bal < 100 ? 'الحد الأدنى للصرف ١٠٠ ج.م — الرصيد بيزيد أول ما تخلّص زيارة.' : 'الحد الأدنى للصرف ١٠٠ ج.م — الطلب بيتحول للتحويل خلال ٣ أيام عمل.'}</p>
   </div>
   <div class="grid grid-2 mb-2">
-    <div class="kpi"><div class="k">إجمالي اللي اتحوّل لك</div><div class="v">${money(n.earnings.paid)}</div></div>
-    <div class="kpi"><div class="k">أرباح الأسبوع</div><div class="v">${money(n.earnings.thisWeek)}</div></div>
+    <div class="kpi"><div class="k">إجمالي اللي اتحوّل لك</div><div class="v" data-t="paid-total">${money(paidOut)}</div><div class="d">${countAr((n.payouts || []).filter(p => p.status === 'paid').length, ['تحويل واحد', 'تحويلين', 'تحويلات', 'تحويل'])}</div></div>
+    <div class="kpi"><div class="k">أرباح الأسبوع</div><div class="v" data-t="week-net">${money(nurseWeekNet())}</div><div class="d">آخر ٧ أيام</div></div>
   </div>
   <div class="section-head"><h2>طلبات الصرف</h2></div>
   <div class="card mb-2">
-    ${n.payouts.length ? n.payouts.map(p => `<div class="list-row"><div class="ic">${icon('wallet')}</div>
+    ${n.payouts && n.payouts.length ? n.payouts.map(p => `<div class="list-row"><div class="ic">${icon('wallet')}</div>
       <div class="grow"><div class="strong" style="font-size:13px">${esc(p.id)}</div><div class="tiny">${fmtDate(p.at)}</div></div>
-      <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : 'تحت المراجعة'}</span></div></div>`).join('') : '<p class="tiny">مفيش طلبات صرف.</p>'}
+      <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : 'تحت المراجعة'}</span></div></div>`).join('') : '<p class="tiny">مفيش طلبات صرف لسه — أول ما تطلب صرف هيظهر هنا.</p>'}
   </div>
-  <div class="section-head"><h2>سجل الأرباح</h2></div>
-  <div class="card mb-2">
-    ${rows.length ? rows.map(r => `<div class="list-row"><div class="ic">${icon('money')}</div><div class="grow"><div class="strong" style="font-size:13px">صرف</div><div class="tiny">${fmtDate(r.at)}</div></div><div class="strong">${money(r.amount)}</div></div>`).join('') : '<p class="tiny">لسه مفيش سجل.</p>'}
+  <div class="section-head"><h2>الزيارات المكتملة</h2></div>
+  <div class="card mb-2" data-t="earn-ledger">
+    ${visits.length ? visits.slice(0, 8).map(b => `<div class="list-row"><div class="ic">${icon('money')}</div>
+      <div class="grow"><div class="strong" style="font-size:13px">${esc(serviceOf(b.serviceId).ar)}</div><div class="tiny">${fmtDate(b.at)} · ${esc(b.patient.name)}</div></div>
+      <div class="strong">${money(nurseNet(b))}</div></div>`).join('') : '<p class="tiny">لسه مفيش زيارات مكتملة — أول زيارة تخلّصها هتظهر هنا بصافيها.</p>'}
   </div>
   <div class="section-head"><h2>سجل شهري</h2><a class="link-more" href="#/nurse/schedule">الجدول</a></div>
   <div class="card" data-t="month-log">
