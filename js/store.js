@@ -547,6 +547,11 @@ export function nursePayoutTotal(statuses) {
 export function nurseBalance() {
   return nurseEarnedTotal() - nursePayoutTotal(['pending', 'paid']);
 }
+/* عدد الزيارات: للممرضة المسجّلة بيتحسب من حجوزاتها المكتملة، مش رقم محفوظ */
+export function nurseVisitCount(n) {
+  if (n && n.id === 'me') return nurseCompleted().length;
+  return (n && n.visits) || 0;
+}
 export function nurseWeekNet() {
   const since = Date.now() - 7 * 86400000;
   return nurseCompleted().filter(b => new Date(b.at).getTime() >= since).reduce((t, b) => t + nurseNet(b), 0);
