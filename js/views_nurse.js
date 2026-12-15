@@ -1,6 +1,6 @@
 /* شاشات الممرض: لوحة التحكم، الطلبات، الجدول، الزيارة، الأرباح، الملف، الأسعار، التغطية، المستندات. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, GOVERNORATES } from './data.js';
-import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf, nurseNet, nurseCompleted, nurseEarnedTotal, nursePayoutTotal, nurseBalance, nurseWeekNet } from './store.js';
+import { state, save, serviceOf, nurseOf, bookingById, advance, nurseAccept, nurseDecline, completeVisit, requestPayout, notify, log, STATUS, priceOf, nurseNet, nurseCompleted, nurseEarnedTotal, nursePayoutTotal, nurseBalance, nurseWeekNet, nurseVisitCount } from './store.js';
 import { icon, esc, money, num, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, confirmSheet, plural, countAr } from './ui.js';
 import { humanLeft } from './app.js';
 
@@ -250,7 +250,7 @@ export function nurseEarnings() {
     <p class="tiny center mt-1">${bal < 100 ? 'الحد الأدنى للصرف ١٠٠ ج.م — الرصيد بيزيد أول ما تخلّص زيارة.' : 'الحد الأدنى للصرف ١٠٠ ج.م — الطلب بيتحول للتحويل خلال ٣ أيام عمل.'}</p>
   </div>
   <div class="grid grid-2 mb-2">
-    <div class="kpi"><div class="k">إجمالي اللي اتحوّل لك</div><div class="v" data-t="paid-total">${money(paidOut)}</div><div class="d">${countAr((n.payouts || []).filter(p => p.status === 'paid').length, ['تحويل واحد', 'تحويلين', 'تحويلات', 'تحويل'])}</div></div>
+    <div class="kpi"><div class="k">إجمالي اللي اتحوّل لك</div><div class="v" data-t="paid-total">${money(paidOut)}</div><div class="d">${(n.payouts || []).filter(p => p.status === 'paid').length ? countAr((n.payouts || []).filter(p => p.status === 'paid').length, ['تحويل واحد', 'تحويلين', 'تحويلات', 'تحويل']) : 'لسه مفيش تحويل'}</div></div>
     <div class="kpi"><div class="k">أرباح الأسبوع</div><div class="v" data-t="week-net">${money(nurseWeekNet())}</div><div class="d">آخر ٧ أيام</div></div>
   </div>
   <div class="section-head"><h2>طلبات الصرف</h2></div>
@@ -279,7 +279,7 @@ export function nurseProfile() {
   <h1 class="h1 mb-2">الملف الشخصي</h1>
   <div class="card">
     <div class="row mb-2">${avatar({ ...n, status: 'now' }, 'avatar-lg')}
-      <div><div class="strong">${esc(n.name)}</div><div class="tiny">${countAr(n.exp, ['سنة خبرة', 'سنتين خبرة', 'سنين خبرة', 'سنة خبرة'])} · ${countAr(n.visits, ['زيارة', 'زيارتين', 'زيارات', 'زيارة'])}</div></div></div>
+      <div><div class="strong">${esc(n.name)}</div><div class="tiny">${countAr(n.exp, ['سنة خبرة', 'سنتين خبرة', 'سنين خبرة', 'سنة خبرة'])} · ${countAr(nurseVisitCount(n), ['زيارة', 'زيارتين', 'زيارات', 'زيارة'])}</div></div></div>
     <div class="field"><label class="label" for="n-name">الاسم كما يظهر للمرضى</label>
       <input class="input" id="n-name" data-t="nurse-name-input" value="${esc(n.name)}" data-nurse="name"></div>
     <div class="field"><label class="label" for="n-exp">سنين الخبرة</label>
