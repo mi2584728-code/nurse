@@ -107,8 +107,8 @@ export function adminDisputes() {
       <div class="row-between"><div class="strong">${esc(d.reason)}</div><span class="badge ${d.status === 'open' ? 'badge-amber' : 'badge-green'}">${d.status === 'open' ? 'مفتوحة' : 'محلولة'}</span></div>
       <p class="tiny mt-1">${esc(d.text)}</p>
       <div class="row-between mt-2"><span class="tiny">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}</span><span class="strong">${money(d.amount)}</span></div>
-      ${d.status === 'open' ? `<div class="row mt-2" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="رفض الشكوى" data-t="reject-dispute-${d.id}">رفض</button>
-        <button class="btn btn-primary btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="استرجاع كامل" data-t="resolve-${d.id}">استرجاع المبلغ</button></div>`
+      ${d.status === 'open' ? `<div class="row mt-2" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="reject" data-t="reject-dispute-${d.id}">رفض الشكوى</button>
+        <button class="btn btn-primary btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="refund" data-t="resolve-${d.id}">استرجاع كامل</button></div>`
         : `<p class="tiny mt-2 teal">${esc(d.resolution || '')}</p>`}
     </div>`).join('')}
   </div>`;
