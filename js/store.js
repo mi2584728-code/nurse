@@ -388,7 +388,11 @@ export function newBooking(draft) {
     mode: draft.mode, at: draft.at, addressId: draft.addressId,
     patient: draft.patient, payment: draft.payment, promo: draft.promo || null, notes: draft.notes || '',
     prescription: draft.prescription || null,
-    price: null,
+    price: draft.price || quote({
+      serviceId: draft.serviceId, nurseId: draft.nurseId || null,
+      areaId: ((state.addresses.find(a => a.id === draft.addressId) || {}).area) || state.areaId,
+      mode: draft.mode, at: draft.at, promo: draft.promo || null
+    }),
     status: draft.nurseId ? 'accepted' : 'searching', createdAt: nowISO(),
     timeline: [{ k: 'created', at: nowISO() }], chat: [], rating: null, tip: 0, vitals: null, report: null, dispute: null
   };
