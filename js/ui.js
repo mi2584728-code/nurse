@@ -97,7 +97,12 @@ export function plural(n, [one, two, few, many]) {
   if (n >= 3 && n <= 10) return few;
   return many;
 }
-export function countAr(n, forms) { return arDigits(n) + ' ' + plural(n, forms); }
+/* عدّ عربي: ١ = الرقم + المفرد («١ تحويل»)، ٢ = المثنى لوحده («تحويلين»)، ٣+ = الرقم + الجمع */
+export function countAr(n, forms) {
+  if (n === 2) return plural(n, forms);
+  const word = n === 1 ? plural(n, forms).replace(/\s+واحد$/, '') : plural(n, forms);
+  return arDigits(n) + ' ' + word;
+}
 
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
