@@ -662,6 +662,41 @@ const ACT = {
   },
   adminFilter(el) { state.uiAdminStatus = el.dataset.v; S.save(); rerender(); },
   adminSort(el) { state.uiAdminSort = el.dataset.v; S.save(); rerender(); },
+  openDispute(el) {
+    const id = el.dataset.id;
+    const REASONS = ['الممرض اتأخر', 'المبلغ مختلف', 'الخدمة ناقصة', 'سلوك غير مناسب', 'حاجة تانية'];
+    state.uiDispute = { bookingId: id, reason: REASONS[0] };
+    openSheet({
+      title: 'تقديم شكوى',
+      testid: 'dispute-sheet',
+      body: `<div class="stack">
+        <div class="tiny">اختار سبب الشكوى</div>
+        <div class="row wrap" style="gap:6px" data-t="dispute-reasons">
+          ${REASONS.map((r, i) => `<button class="chip chip-sm${i === 0 ? ' active' : ''}" data-act="disputeReason" data-v="${esc(r)}" data-t="dreason-${i}">${esc(r)}</button>`).join('')}
+        </div>
+        <div class="field"><label class="label" for="d-text">تفاصيل إضافية (اختياري)</label>
+          <textarea class="textarea" id="d-text" data-t="dispute-text" placeholder="اكتب اللي حصل"></textarea></div>
+        <p class="tiny">فريق الجودة بيراجع الشكوى وهنبعتلك النتيجة. الشكوى على زيارة ليها سجل بس، وواحدة لكل زيارة.</p>
+        <button class="btn btn-primary btn-block" data-act="submitDispute" data-id="${id}" data-t="submit-dispute">إرسال الشكوى</button>
+      </div>`
+    });
+  },
+  disputeReason(el) {
+    if (!state.uiDispute) return;
+    state.uiDispute.reason = el.dataset.v;
+    document.querySelectorAll('[data-act="disputeReason"]').forEach(b => b.classList.toggle('active', b === el));
+  },
+  submitDispute(el) {
+    if (!state.uiDispute) return;
+    const text = ($('[data-t="dispute-text"]') || {}).value || '';
+    const res = S.fileDispute(el.dataset.id, state.uiDispute.reason, String(text).trim());
+    closeSheet();
+    if (!res.ok) {
+      toast(res.why === 'open' ? 'فيه شكوى مفتوحة على الزيارة دي بالفعل' : 'مش قادر أسجّل الشكوى على الزيارة دي', 'err');
+      return rerender();
+    }
+    rerender(); toast('وصلت شكوتك — فريق الجودة هيراجعها', 'ok');
+  },
   resolveDispute(el) {
     const d = state.admin.disputes.find(x => x.id === el.dataset.id); if (!d) return;
     const decision = el.dataset.v === 'refund' ? 'refund' : 'reject';
