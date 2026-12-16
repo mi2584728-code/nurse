@@ -606,7 +606,8 @@ export function fileDispute(bookingId, reason, text) {
   if (!b) return { ok: false, why: 'notfound' };
   if (b.status !== 'completed' && b.status !== 'cancelled') return { ok: false, why: 'status' };
   state.admin.disputes = state.admin.disputes || [];
-  if (state.admin.disputes.some(d => d.bookingId === bookingId && d.status === 'open')) return { ok: false, why: 'open' };
+  /* شكوى واحدة لكل زيارة — أي شكوى موجودة (مفتوحة أو محلولة) بتمنع التانية */
+  if (state.admin.disputes.some(d => d.bookingId === bookingId)) return { ok: false, why: 'exists' };
   const d = {
     id: 'DS-' + (101 + state.admin.disputes.length), bookingId, reason, text: text || '',
     at: nowISO(), status: 'open', amount: (b.price && b.price.total) || 0
