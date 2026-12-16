@@ -1,7 +1,7 @@
 /* لوحة الإدارة: نظرة عامة، الموافقات، الحجوزات، الشكاوى، المدفوعات، الكتالوج، العروض، التقارير. */
 import { SERVICES, NURSES, ALL_AREAS, GOVERNORATES, CATEGORIES, PROMOS } from './data.js';
 import { state, save, serviceOf, nurseOf, log, notify, quote, STATUS, nursesList, priceOf, serviceActive } from './store.js';
-import { icon, esc, money, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, closeSheet } from './ui.js';
+import { icon, esc, money, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, closeSheet, countAr } from './ui.js';
 
 const revenue = () => state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + b.price.total, 0);
 /* العمولة اللي اتسجلت فعليًا على الحجوزات المكتملة — مش إعادة حساب بنسبة النهاردة */
@@ -211,6 +211,17 @@ export function adminReports() {
     <div class="bar-chart" data-t="bar-chart">
       ${days.map((d, i) => `<div class="bar" style="height:${Math.round(counts[i] / max * 100)}%" title="${counts[i]}"><span>${arDigits(d.getDate())}</span></div>`).join('')}
     </div><div style="height:18px"></div></div>
+  <div class="card mb-2" data-t="refund-summary"><div class="strong mb-2">الاسترجاعات</div>
+    ${(() => {
+      const refunded = state.bookings.filter(b => b.refundedAt);
+      const total = refunded.reduce((t, b) => t + (b.refundAmount || 0), 0);
+      const openD = (state.admin.disputes || []).filter(d => d.status === 'open').length;
+      return `<div class="row-between" style="padding:6px 0"><span class="tiny">زيارات اترجعت</span><span class="badge badge-gray">${countAr(refunded.length, ['زيارة', 'زيارتين', 'زيارات', 'زيارة'])}</span></div>
+      <div class="row-between" style="padding:6px 0"><span class="tiny">إجمالي المبالغ المرتجعة</span><span class="badge badge-gray">${money(total)}</span></div>
+      <div class="row-between" style="padding:6px 0"><span class="tiny">شكاوى مفتوحة</span><span class="badge badge-gray">${countAr(openD, ['شكوى', 'شكوتين', 'شكاوى', 'شكوى'])}</span></div>
+      <p class="tiny mt-1">كل رقم هنا محسوب من الزيارات اللي عليها استرجاع، مش رقم محفوظ.</p>`;
+    })()}
+  </div>
   <div class="card mb-2"><div class="strong mb-2">أكثر الخدمات</div>
     ${byService.map(({ s, n }) => `<div class="row-between" style="padding:6px 0"><span class="tiny">${esc(s.ar)}</span><span class="badge badge-gray">${arDigits(n)}</span></div>`).join('')}
   </div>
