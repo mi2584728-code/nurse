@@ -549,7 +549,11 @@ export function toggleFav(nurseId) {
   if (i >= 0) state.favorites.splice(i, 1); else state.favorites.push(nurseId);
   save(); return state.favorites.includes(nurseId);
 }
-export function markAllRead() { state.notifications.forEach(n => n.read = true); save(); }
+/* تعليم الكل كمقروء — للدور الحالي بس، مش لكل الحسابات */
+export function markAllRead(role = 'patient') {
+  state.notifications.forEach(n => { if ((n.to || 'patient') === role) n.read = true; });
+  save();
+}
 export function markReadOne(id) { const n = state.notifications.find(x => x.id === id); if (n) { n.read = true; save(); } }
 
 /* رسالة للدعم: بتتسجل في الإشعارات وسجل العمليات (نسخة تجريبية بدون سيرفر) */
