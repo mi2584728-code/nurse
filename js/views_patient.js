@@ -1,7 +1,7 @@
 /* شاشات المريض: الرئيسية، الخدمات، تفاصيل الخدمة، الممرضين، ملف الممرض. */
 import { SERVICES, NURSES, ALL_AREAS, CATEGORIES, FAQ, REVIEWS, REVIEW_TAGS, BRAND, PROMOS, CANCEL_FEE_PCT } from './data.js';
 import { state, serviceOf, nurseOf, areaOf, quote, bookingById, STATUS, toggleFav, priceOf, serviceActive, activeServices, nursesList, walletBalance, nurseVisitCount, nurseRating, nurseReviews } from './store.js';
-import { icon, esc, money, num, arDigits, fmtDate, fmtDateY, fmtTime, stars, avatar, emptyState, countAr, plural } from './ui.js';
+import { icon, esc, money, num, arDigits, fmtDate, fmtDateY, fmtTime, stars, avatar, emptyState, countAr, plural, relTime } from './ui.js';
 import { humanLeft } from './app.js';
 
 const svcById = id => serviceOf(id);
@@ -575,10 +575,5 @@ export function record(params, query) {
   <p class="tiny mt-2">${icon('lock')} الملف ده بيجمع زياراتك المسجلة في النسخة دي بس.</p>`;
 }
 
-export function rel(iso) {
-  const diff = (Date.now() - new Date(iso)) / 60000;
-  if (diff < 1) return 'الآن';
-  if (diff < 60) return `قبل ${arDigits(Math.round(diff))} د`;
-  if (diff < 1440) return `قبل ${arDigits(Math.round(diff / 60))} س`;
-  return `قبل ${arDigits(Math.round(diff / 1440))} يوم`;
-}
+/* كل الأوقات النسبية بتيجي من relTime في ui.js — مفيش نسخة تانية */
+export const rel = relTime;
