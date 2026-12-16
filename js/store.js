@@ -588,20 +588,61 @@ export function nurseVisitCount(n) {
   if (n && n.id === 'me') return nurseCompleted().length;
   return (n && n.visits) || 0;
 }
+/* الفلوس اللي اتصرف منها فعلًا (الزيارات + الحركات − اللي اتحوّل) — أساس الموافقة على الصرف */
+export function nurseCovered() {
+  return nurseEarnedTotal() + nurseAdjustmentsTotal() - nursePayoutTotal(['paid']);
+}
+
+/* الموافقة على صرف: بتحسب المتاح وقت الموافقة، مش وقت الطلب */
+export function approvePayout(id, by = 'الإدارة') {
+  const p = (state.admin.payouts || []).find(x => x.id === id);
+  if (!p || p.status !== 'pending') return { ok: false, why: 'state' };
+  const own = (state.nurse.payouts || []).find(x => x.id === id);
+  if (p.nurseId === 'me') {
+    const covered = Math.max(0, nurseCovered());
+    const pay = Math.min(p.amount, covered);
+    if (pay <= 0) {
+      p.status = 'rejected'; p.amount = 0; p.note = 'الرصيد مش كافي — في استرجاع اتخصم بعد الطلب';
+      if (own) { own.status = 'rejected'; own.amount = 0; own.note = p.note; }
+      notify('طلب الصرف ما اتحولش', 'الرصيد مش كافي بعد استرجاع زيارة — الطلب اتلغى ومفيش مبلغ اتحول.', 'payout', '#/nurse/earnings', 'nurse');
+      log(`طلب صرف ${p.id} اتلغى: الرصيد مش كافي بعد استرجاع`, by);
+      save();
+      return { ok: false, why: 'insufficient' };
+    }
+    if (pay < p.amount) {
+      p.note = `اتخفض من ${arDigits(p.amount)} لـ${arDigits(pay)} ج.م بسبب استرجاع`;
+      p.amount = pay;
+      if (own) { own.amount = pay; own.note = p.note; }
+    }
+  }
+  p.status = 'paid';
+  if (own) own.status = 'paid';
+  log(`تم تحويل مبلغ ${p.amount} ج.م إلى ${p.name}`, by);
+  save();
+  return { ok: true, amount: p.amount };
+}
+
 export function nurseWeekNet() {
   const since = Date.now() - 7 * 86400000;
   return nurseCompleted().filter(b => new Date(b.at).getTime() >= since).reduce((t, b) => t + nurseNet(b), 0);
 }
 
 /* استرجاع زيارة: بيحصل مرة واحدة بس — مربوط بالزيارة نفسها، مش بالزرار */
+/* الفلوس اللي المنصة بتحوزها فعلًا: الرصيد والبطاقة. الكاش بيتدفع للممرضة إيد بإيد. */
+export function platformHoldsPayment(b) {
+  return b.payment === 'wallet' || b.payment === 'vcash' || b.payment === 'card';
+}
+
 export function refundBooking(bookingId, note = '') {
   const b = bookingById(bookingId);
   if (!b) return { ok: false, why: 'notfound' };
   if (b.refundedAt) return { ok: false, why: 'already' };
-  const amount = (b.price && b.price.total) || b.paidAmount || 0;
+  const amount = (b.price && b.price.total) || 0;
   if (amount <= 0) return { ok: false, why: 'noamount' };
+  const held = platformHoldsPayment(b);
   b.refundedAt = nowISO();
   b.refundAmount = amount;
+  b.refundToWallet = held; /* للكاش: المنصة بترجّع صفر لأنها ما حَصّلتش */
   /* الممرضة ما بتاخدش فلوس زيارة اترجعت — الخصم بصافي الزيارة وقت الاسترجاع */
   if (b.nurseId === 'me') {
     const net = nurseNet(b);
@@ -609,10 +650,15 @@ export function refundBooking(bookingId, note = '') {
     state.nurse.adjustments.unshift({ id: uid('adj'), at: nowISO(), bookingId: b.id, amount: -net, reason: 'استرجاع زيارة ' + b.id });
     notify('خصم بسبب استرجاع زيارة', `اتخصم ${arDigits(net)} ج.م من رصيدك على زيارة ${b.id} لأن المبلغ اترجّع للمريض.`, 'refund', '#/nurse/earnings', 'nurse');
   }
-  addWallet(amount, 'استرجاع زيارة ' + b.id + (note ? ' — ' + note : ''), b.id);
-  notify('تم استرجاع مبلغ الزيارة', `اترجّع ${arDigits(amount)} ج.م لرصيدك على زيارة ${b.id}.`, 'refund', '#/account');
+  if (held) {
+    addWallet(amount, 'استرجاع زيارة ' + b.id + (note ? ' — ' + note : ''), b.id);
+    notify('تم استرجاع مبلغ الزيارة', `اترجّع ${arDigits(amount)} ج.م لرصيدك على زيارة ${b.id}.`, 'refund', '#/account');
+  } else {
+    /* كاش: المنصة ما حَصّلتش المبلغ، فمفيش استرجاع من الرصيد — المريض والممرضة بيتسوّوا بينهم */
+    notify('الزيارة اتلغت — مفيش استرجاع من المنصة', `زيارة ${b.id} كانت كاش، والمبلغ اتدفع للممرضة مباشرة. المنصة مش بتحوز الفلوس فمفيش مبلغ بيرجع للرصيد — المبلغ بيتسوّى بينك وبين الممرضة.`, 'refund', '#/orders');
+  }
   save();
-  return { ok: true, amount };
+  return { ok: true, amount, toWallet: held };
 }
 
 /* فتح شكوى: على زيارة ليها سجل (مكتملة أو ملغية) بس، وشكوى واحدة مفتوحة لكل زيارة */
@@ -650,7 +696,9 @@ export function resolveDispute(disputeId, decision, by = 'مسؤول الجود�
       return { ok: false, why: refund.why };
     }
     d.status = 'resolved';
-    d.resolution = `استرجاع كامل ${arDigits(refund.amount)} ج.م لرصيد المريض.`;
+    d.resolution = refund.toWallet
+      ? `استرجاع كامل ${arDigits(refund.amount)} ج.م لرصيد المريض.`
+      : `الحجز كان كاش — المبلغ اتدفع للممرضة مباشرة، فمفيش مبلغ اترجّع من المنصة. صافي الزيارة اتخصم من أرباح الممرضة.`;
   } else {
     d.status = 'resolved';
     d.resolution = 'الشكوى اترفضت بعد المراجعة.';
