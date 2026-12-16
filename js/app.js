@@ -720,10 +720,9 @@ const ACT = {
     toast(decision === 'refund' ? 'اترجّع المبلغ لرصيد المريض' : 'الشكوى اترفضت', 'ok'); rerender();
   },
   payPayout(el) {
-    const p = state.admin.payouts.find(x => x.id === el.dataset.id); if (!p) return;
-    p.status = 'paid';
-    if (p.nurseId === 'me') { const own = state.nurse.payouts.find(x => x.id === p.id); if (own) own.status = 'paid'; }
-    S.log(`تم تحويل مبلغ ${p.amount} ج.م إلى ${p.name}`); S.save(); toast('تم تأكيد التحويل', 'ok'); rerender();
+    const res = S.approvePayout(el.dataset.id, state.admin.reviewer || 'الإدارة');
+    if (!res.ok) { toast(res.why === 'insufficient' ? 'الرصيد مش كافي بعد استرجاع — الطلب اتلغى' : 'مش قادر أنفّذ التحويل', 'err'); rerender(); return; }
+    toast('تم تأكيد التحويل', 'ok'); rerender();
   },
   toggleService(el) {
     const s = state.admin.services.find(x => x.id === el.dataset.id); if (!s) return;
