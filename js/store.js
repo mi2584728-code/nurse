@@ -314,9 +314,9 @@ export function settingsFor(role = 'patient') {
 }
 
 /* كل إشعار ليه قناة ومستقبِل؛ لو المستقبِل قافل القناة الإشعار بيتسجل بعلامة «متوقف» بدل ما يختفي */
-const NOTIF_CHANNEL = { booking: 'push', track: 'push', refund: 'email', dispute: 'email', payout: 'email', approval: 'email', promo: 'marketing' };
+const NOTIF_CHANNEL = { booking: 'push', track: 'push', refund: 'email', dispute: 'email', payout: 'email', payoutReview: 'email', approval: 'email', promo: 'marketing' };
 /* إشعارات بتطلب فعل من المستقبِل: ما ينفعش تتقفل من الإعدادات — تتسجل وتوصل دايمًا */
-const ALWAYS_DELIVER = new Set([]);
+export const ALWAYS_DELIVER = new Set(['payoutReview']);
 export function notify(title, body, kind = 'info', link = '', toRole = 'patient') {
   const channel = NOTIF_CHANNEL[kind] || null;
   const st = settingsFor(toRole);
@@ -720,6 +720,8 @@ export function requestPayout() {
   n.payouts.unshift(po);
   state.admin.payouts.unshift({ ...po, nurseId: 'me', name: n.name });
   notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${arDigits(po.amount)} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings', 'nurse');
+  /* إشعار الأدمن: فلوس مستنية قرار — ده إشعار بفعل، ما بيتقفلش من الإعدادات */
+  notify('طلب صرف مستني مراجعتك', `طلب صرف ${po.id} بقيمة ${arDigits(po.amount)} ج.م من ${n.name} مستني تأكيد التحويل.`, 'payoutReview', '#/admin/payouts', 'admin');
   log(`طلب صرف جديد ${po.id} من ${n.name}`, 'الممرض');
   save(); return true;
 }
