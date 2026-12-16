@@ -1,6 +1,6 @@
 /* حساب المريض: الملف، العناوين، الأسرة، الدفع، الإعدادات، الخصوصية. */
 import { ALL_AREAS, GOVERNORATES, BRAND } from './data.js';
-import { state, save, removeAddress, addAddress, addFamily, removeFamily, reset, walletBalance, walletHistory, activeGovernorates, areaActive } from './store.js';
+import { state, save, removeAddress, addAddress, addFamily, removeFamily, reset, walletBalance, walletHistory, activeGovernorates, areaActive, settingsFor } from './store.js';
 import { icon, esc, money, arDigits, fmtDate, fmtTime, toast, confirmSheet, openSheet } from './ui.js';
 
 export function account() {
@@ -118,14 +118,15 @@ export function payments() {
   </div>`;
 }
 
-export function notifSettings() {
-  const s = state.settings;
+export function notifSettings(role = 'patient') {
+  const s = settingsFor(role);
   const row = (k, t, sub) => `<div class="row-between" style="padding:12px 0;border-bottom:1px solid var(--line-2)">
     <div><div class="strong" style="font-size:13.5px">${t}</div><div class="tiny">${sub}</div></div>
     <button class="switch" role="switch" aria-checked="${!!s[k]}" data-act="setting" data-k="${k}" data-t="setting-${k}" aria-label="${t}"></button></div>`;
   return `
-  <a class="btn-link mb-2" href="#/account" style="display:inline-block">→ حسابي</a>
-  <h1 class="h1 mb-2">الإشعارات</h1>
+  <a class="btn-link mb-2" href="${role === 'nurse' ? '#/nurse' : role === 'admin' ? '#/admin' : '#/account'}" style="display:inline-block">→ رجوع</a>
+  <h1 class="h1 mb-2">إشعاراتي</h1>
+  <p class="tiny mb-2">الإعدادات دي بتاعتك انت — مش بتأثر على إشعارات أي حساب تاني.</p>
   <div class="card">
     ${row('push', 'إشعارات المتصفح', 'تنبيهات فورية عن حالة الحجز')}
     ${row('sms', 'رسائل نصية', 'كود الزيارة وتأكيد الموعد')}
@@ -134,7 +135,7 @@ export function notifSettings() {
     ${row('marketing', 'عروض وخصومات', 'رسائل تسويقية من Nurse')}
     ${row('twoFactor', 'تأكيد بخطوتين', 'كود إضافي عند تسجيل الدخول')}
   </div>
-  <p class="tiny mt-2">الإشعارات هنا بتحفظ تفضيلاتك في متصفحك — النسخة التجريبية مش بتبعت رسائل حقيقية. لو قفلت قناة، الإشعارات اللي بتخصها بتتسجل في صفحة الإشعارات بعلامة «القناة متوقفة» بدل ما توصلك.</p>`;
+  <p class="tiny mt-2">الإشعارات هنا بتحفظ تفضيلاتك في متصفحك — النسخة التجريبية مش بتبعت رسائل حقيقية. لو قفلت قناة، الإشعارات اللي بتخصها بتتسجل في صفحة الإشعارات بعلامة «القناة متوقفة» بدل ما توصلك. الإشعارات اللي بتطلب منك فعل مش بتتقفل من هنا.</p>`;
 }
 
 export function privacy() {
