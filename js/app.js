@@ -672,7 +672,7 @@ const ACT = {
       body: `<div class="stack">
         <div class="tiny">اختار سبب الشكوى</div>
         <div class="row wrap" style="gap:6px" data-t="dispute-reasons">
-          ${REASONS.map((r, i) => `<button class="chip chip-sm${i === 0 ? ' active' : ''}" data-act="disputeReason" data-v="${esc(r)}" data-t="dreason-${i}">${esc(r)}</button>`).join('')}
+          ${REASONS.map((r, i) => `<button class="chip chip-sm${i === 0 ? ' active' : ''}" aria-pressed="${i === 0}" data-act="disputeReason" data-v="${esc(r)}" data-t="dreason-${i}">${esc(r)}</button>`).join('')}
         </div>
         <div class="field"><label class="label" for="d-text">تفاصيل إضافية (اختياري)</label>
           <textarea class="textarea" id="d-text" data-t="dispute-text" placeholder="اكتب اللي حصل"></textarea></div>
@@ -684,7 +684,13 @@ const ACT = {
   disputeReason(el) {
     if (!state.uiDispute) return;
     state.uiDispute.reason = el.dataset.v;
-    document.querySelectorAll('[data-act="disputeReason"]').forEach(b => b.classList.toggle('active', b === el));
+    /* اختيار واحد بس بيبان مختار: الحالة على الشيب نفسه، والتركيز بيروح عليه */
+    document.querySelectorAll('[data-act="disputeReason"]').forEach(b => {
+      const on = b === el;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    el.focus();
   },
   submitDispute(el) {
     if (!state.uiDispute) return;
