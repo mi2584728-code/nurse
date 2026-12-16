@@ -101,7 +101,8 @@ export function adminBookings() {
 export function adminDisputes() {
   return `
   <a class="btn-link mb-2" href="#/admin" style="display:inline-block">→ الإدارة</a>
-  <h1 class="h1 mb-2">الشكاوى</h1>
+  <div class="row-between mb-2"><h1 class="h1">الشكاوى</h1>
+    <button class="btn btn-outline btn-sm" data-act="exportDisputesCsv" data-t="export-disputes">${icon('download')} تصدير CSV</button></div>
   <div class="stack" data-t="disputes-list">
     ${state.admin.disputes.map(d => `<div class="card" data-t="dispute-${d.id}">
       <div class="row-between"><div class="strong">${esc(d.reason)}</div><span class="badge ${d.status === 'open' ? 'badge-amber' : 'badge-green'}">${d.status === 'open' ? 'مفتوحة' : 'محلولة'}</span></div>
