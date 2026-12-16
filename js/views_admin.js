@@ -109,7 +109,8 @@ export function adminDisputes() {
       <div class="row-between mt-2"><span class="tiny">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}</span><span class="strong">${money(d.amount)}</span></div>
       ${d.status === 'open' ? `<div class="row mt-2" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="reject" data-t="reject-dispute-${d.id}">رفض الشكوى</button>
         <button class="btn btn-primary btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="refund" data-t="resolve-${d.id}">استرجاع كامل</button></div>`
-        : `<p class="tiny mt-2 teal">${esc(d.resolution || '')}</p>`}
+        : `<p class="tiny mt-2 teal" data-t="resolution-${d.id}">${esc(d.resolution || '')}</p>
+           ${d.reviewedAt ? `<p class="tiny" data-t="review-${d.id}">راجعها ${esc(d.reviewedBy || 'مسؤول الجودة')} · ${fmtDate(d.reviewedAt)}</p>` : ''}`}
     </div>`).join('')}
   </div>`;
 }
