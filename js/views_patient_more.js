@@ -191,9 +191,10 @@ export function notifications(role = 'patient') {
   const q = (state.uiNotifQ || '').trim();
   const onlyUnread = state.uiNotifUnread === true;
   const me = role || 'patient';
-  const list = state.notifications
-    .filter(n => (n.to || 'patient') === me)
-    .filter(n => (!onlyUnread || !n.read) && (!q || (n.title + ' ' + n.body).includes(q)));
+  /* العدّاد والقائمة من نفس الاستعلام: كل اللي بيخص الدور ده */
+  const mine = state.notifications.filter(n => (n.to || 'patient') === me);
+  const unreadMine = mine.filter(n => !n.read).length;
+  const list = mine.filter(n => (!onlyUnread || !n.read) && (!q || (n.title + ' ' + n.body).includes(q)));
   return `
   <div class="row-between mb-2"><h1 class="h1">الإشعارات</h1><button class="btn-link" data-act="markRead" data-t="mark-read">علّم الكل كمقروء</button></div>
   <div class="input-icon mb-2">${icon('search')}
@@ -201,7 +202,7 @@ export function notifications(role = 'patient') {
   </div>
   <div class="chips mb-2">
     <button class="chip chip-sm ${onlyUnread ? '' : 'active'}" data-act="notifFilter" data-v="all" data-t="nf-all">الكل</button>
-    <button class="chip chip-sm ${onlyUnread ? 'active' : ''}" data-act="notifFilter" data-v="unread" data-t="nf-unread">غير مقروء (${arDigits(state.notifications.filter(n => !n.read).length)})</button>
+    <button class="chip chip-sm ${onlyUnread ? 'active' : ''}" data-act="notifFilter" data-v="unread" data-t="nf-unread">غير مقروء (${arDigits(unreadMine)})</button>
   </div>
   <div class="stack" data-t="notif-list">
     ${list.length ? list.map(n => {
