@@ -699,7 +699,7 @@ const ACT = {
     const res = S.fileDispute(el.dataset.id, state.uiDispute.reason, String(text).trim());
     closeSheet();
     if (!res.ok) {
-      toast(res.why === 'open' ? 'فيه شكوى مفتوحة على الزيارة دي بالفعل' : 'مش قادر أسجّل الشكوى على الزيارة دي', 'err');
+      toast(res.why === 'exists' ? 'فيه شكوى مسجلة على الزيارة دي بالفعل — شكوى واحدة لكل زيارة' : 'مش قادر أسجّل الشكوى على الزيارة دي', 'err');
       return rerender();
     }
     rerender(); toast('وصلت شكوتك — فريق الجودة هيراجعها', 'ok');
@@ -750,6 +750,13 @@ const ACT = {
     const v = +($('[data-t="commission-input"]') || {}).value || 0;
     if (v < 0 || v > 50) return toast('العمولة بين ٠ و٥٠٪', 'err');
     state.admin.commission = v; S.log('تم تعديل العمولة إلى ' + v + '٪'); S.save(); toast('تم الحفظ', 'ok'); rerender();
+  },
+  exportDisputesCsv() {
+    const rows = [['id', 'booking', 'reason', 'text', 'amount', 'status', 'resolution', 'reviewedBy', 'reviewedAt']];
+    (state.admin.disputes || []).forEach(d => rows.push([d.id, d.bookingId, d.reason, d.text || '', d.amount, d.status, d.resolution || '', d.reviewedBy || '', d.reviewedAt || '']));
+    const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    download('nurse-disputes.csv', csv, 'text/csv');
+    toast('تم تصدير ' + arDigits(rows.length - 1) + ' شكوى', 'ok');
   },
   async exportCsv() {
     const AD = await adminV();
