@@ -288,6 +288,35 @@ export function nurseEarnings() {
   </div>`;
 }
 
+/* شكاوى الزيارات: الممرضة بتشوف الشكوى ونتيجتها — القرار عند الأدمن */
+export function nurseDisputes() {
+  const mine = (state.admin.disputes || []).filter(d => {
+    const b = bookingById(d.bookingId);
+    return b && b.nurseId === 'me';
+  }).sort((a, b) => new Date(b.at) - new Date(a.at));
+  const open = mine.filter(d => d.status === 'open').length;
+  return `
+  <a class="btn-link mb-2" href="#/nurse" style="display:inline-block">→ لوحتي</a>
+  <h1 class="h1 mb-2">شكاوى الزيارات</h1>
+  <div class="card mb-2"><div class="row-between"><div><div class="tiny">شكاوى على زياراتك</div>
+    <div class="strong" style="font-size:22px" data-t="disputes-count">${countAr(mine.length, ['شكوى', 'شكوتين', 'شكاوى', 'شكوى'])}</div></div>
+    <span class="badge ${open ? 'badge-amber' : 'badge-green'}">${open ? countAr(open, ['واحدة قيد المراجعة', 'اتنين قيد المراجعة', 'قيد المراجعة', 'قيد المراجعة']) : 'مفيش شكاوى مفتوحة'}</span></div>
+    <p class="tiny mt-1">المراجعة والقرار عند فريق الجودة. انت بتشوف الشكوى ونتيجتها بس.</p></div>
+  <div class="stack" data-t="nurse-disputes">
+    ${mine.length ? mine.map(d => {
+      const b = bookingById(d.bookingId);
+      return `<div class="card" data-t="nd-${d.id}">
+        <div class="row-between"><div class="strong">${esc(d.reason)}</div>
+          <span class="badge ${d.status === 'open' ? 'badge-amber' : 'badge-green'}">${d.status === 'open' ? 'قيد المراجعة' : 'محلولة'}</span></div>
+        <div class="tiny mt-1">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}</div>
+        ${d.text ? `<p class="tiny mt-1">${esc(d.text)}</p>` : ''}
+        ${b ? `<a class="btn btn-outline btn-sm mt-2" href="#/nurse/visit/${b.id}" data-t="nd-open-${d.id}">افتح الزيارة</a>` : ''}
+        ${d.status === 'open' ? '' : `<p class="tiny mt-1 teal" data-t="nd-res-${d.id}">${esc(d.resolution || '')}</p>`}
+      </div>`;
+    }).join('') : emptyState('badge', 'مفيش شكاوى على زياراتك', 'لو مريض عمل شكوى على زيارة، هتلاقيها هنا بنتيجتها.', '#/nurse')}
+  </div>`;
+}
+
 export function nurseProfile() {
   const n = me();
   return `
