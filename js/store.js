@@ -105,6 +105,7 @@ function seedNurse() {
     pricing: { 'im-injection': 150, 'cannula': 250, 'wound-dressing': 200, 'vitals': 100, 'postop': 400 },
     availability: { 0: ['09:00-14:00'], 1: ['09:00-20:00'], 2: ['09:00-20:00'], 3: ['14:00-22:00'], 4: ['09:00-20:00'], 5: ['10:00-16:00'], 6: ['00:00-08:00'] },
     payouts: [],
+    adjustments: [],
     requests: []
   };
 }
@@ -255,6 +256,7 @@ if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new
 if (state.nurse) {
   if (state.nurse.earnings) delete state.nurse.earnings;
   if (Array.isArray(state.nurse.payouts)) state.nurse.payouts = state.nurse.payouts.filter(p => p.id !== 'PO-2041');
+  if (!Array.isArray(state.nurse.adjustments)) state.nurse.adjustments = [];
 }
 if (state.admin && Array.isArray(state.admin.payouts)) state.admin.payouts = state.admin.payouts.filter(p => p.id !== 'PO-2041');
 
@@ -544,8 +546,12 @@ export function nurseEarnedTotal() {
 export function nursePayoutTotal(statuses) {
   return (state.nurse.payouts || []).filter(p => statuses.includes(p.status)).reduce((t, p) => t + p.amount, 0);
 }
+export function nurseAdjustmentsTotal() {
+  return (state.nurse.adjustments || []).reduce((t, a) => t + a.amount, 0);
+}
+/* الرصيد ممكن يبقى سالب: استرجاع زيارة بعد ما الممرضة استلمت صافيها */
 export function nurseBalance() {
-  return nurseEarnedTotal() - nursePayoutTotal(['pending', 'paid']);
+  return nurseEarnedTotal() + nurseAdjustmentsTotal() - nursePayoutTotal(['pending', 'paid']);
 }
 /* التقييم: للممرضة المسجّلة بيتحسب من تقييمات زياراتها الحقيقية — «—» لحد أول تقييم */
 export function nurseRating(n) {
@@ -577,6 +583,13 @@ export function refundBooking(bookingId, note = '') {
   if (amount <= 0) return { ok: false, why: 'noamount' };
   b.refundedAt = nowISO();
   b.refundAmount = amount;
+  /* الممرضة ما بتاخدش فلوس زيارة اترجعت — الخصم بصافي الزيارة وقت الاسترجاع */
+  if (b.nurseId === 'me') {
+    const net = nurseNet(b);
+    state.nurse.adjustments = state.nurse.adjustments || [];
+    state.nurse.adjustments.unshift({ id: uid('adj'), at: nowISO(), bookingId: b.id, amount: -net, reason: 'استرجاع زيارة ' + b.id });
+    notify('خصم بسبب استرجاع زيارة', `اتخصم ${arDigits(net)} ج.م من رصيدك على زيارة ${b.id} لأن المبلغ اترجّع للمريض.`, 'refund', '#/nurse/earnings');
+  }
   addWallet(amount, 'استرجاع زيارة ' + b.id + (note ? ' — ' + note : ''), b.id);
   notify('تم استرجاع مبلغ الزيارة', `اترجّع ${arDigits(amount)} ج.م لرصيدك على زيارة ${b.id}.`, 'refund', '#/account');
   save();
