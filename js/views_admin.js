@@ -3,9 +3,12 @@ import { SERVICES, NURSES, ALL_AREAS, GOVERNORATES, CATEGORIES, PROMOS } from '.
 import { state, save, serviceOf, nurseOf, log, notify, quote, STATUS, nursesList, priceOf, serviceActive } from './store.js';
 import { icon, esc, money, arDigits, fmtDate, fmtTime, stars, avatar, emptyState, toast, openSheet, closeSheet, countAr } from './ui.js';
 
-const revenue = () => state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + b.price.total, 0);
-/* العمولة اللي اتسجلت فعليًا على الحجوزات المكتملة — مش إعادة حساب بنسبة النهاردة */
-const commission = () => Math.round(state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + ((b.price && b.price.commission) || 0), 0));
+/* الإيراد الصافي: المكتمل ناقص اللي اترجّع فعلًا للرصيد (الكاش ما اتحصّلش أصلًا فمش داخل) */
+const revenueGross = () => state.bookings.filter(b => b.status === 'completed').reduce((s, b) => s + b.price.total, 0);
+const refundedTotal = () => state.bookings.filter(b => b.refundedAt && b.refundToWallet).reduce((s, b) => s + (b.refundAmount || 0), 0);
+const revenue = () => revenueGross() - refundedTotal();
+/* العمولة اللي اتسجلت فعليًا على الحجوزات المكتملة اللي ما اترجعتش — مش إعادة حساب بنسبة النهاردة */
+const commission = () => Math.round(state.bookings.filter(b => b.status === 'completed' && !b.refundedAt).reduce((s, b) => s + ((b.price && b.price.commission) || 0), 0));
 
 export function adminHome() {
   const pendingAp = state.admin.approvals.filter(a => a.status === 'pending').length;
@@ -18,7 +21,7 @@ export function adminHome() {
 
   <div class="grid grid-2 mb-2">
     <div class="kpi"><div class="k">إجمالي الحجوزات</div><div class="v" data-t="kpi-bookings">${arDigits(state.bookings.length)}</div><div class="d">${arDigits(active)} جارية</div></div>
-    <div class="kpi"><div class="k">إيراد الزيارات المكتملة</div><div class="v" data-t="kpi-revenue">${money(revenue())}</div><div class="d teal">محتسبة على الحجوزات = ${money(commission())} · النسبة الحالية ${arDigits(state.admin.commission)}٪</div></div>
+    <div class="kpi"><div class="k">إيراد الزيارات المكتملة</div><div class="v" data-t="kpi-revenue">${money(revenue())}</div><div class="d teal">صافي بعد ${money(refundedTotal())} استرجاعات · محتسبة على الحجوزات = ${money(commission())} · النسبة الحالية ${arDigits(state.admin.commission)}٪</div></div>
     <div class="kpi"><div class="k">ممرضين على المنصة</div><div class="v">${arDigits(nursesList().length)}</div><div class="d">${arDigits(pendingAp)} طلب انضمام</div></div>
     <div class="kpi"><div class="k">شكاوى مفتوحة</div><div class="v" data-t="kpi-disputes">${arDigits(openDisputes)}</div><div class="d">${arDigits(pendingPayouts.length)} طلب صرف</div></div>
   </div>
@@ -123,7 +126,8 @@ export function adminPayouts() {
   <div class="stack" data-t="payouts-list">
     ${state.admin.payouts.map(p => `<div class="card" data-t="payout-${p.id}">
       <div class="row-between"><div><div class="strong">${esc(p.name)}</div><div class="tiny">${esc(p.id)} · ${fmtDate(p.at)}</div></div>
-        <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : 'مستني'}</span></div></div>
+        <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : p.status === 'rejected' ? 'badge-red' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : p.status === 'rejected' ? 'اتلغى' : 'مستني'}</span></div></div>
+      ${p.status === 'rejected' && p.note ? `<p class="tiny mt-1 red">${esc(p.note)}</p>` : ''}
       ${p.status === 'pending' ? `<button class="btn btn-primary btn-sm btn-block mt-2" data-act="payPayout" data-id="${p.id}" data-t="pay-${p.id}">تأكيد التحويل</button>` : ''}
     </div>`).join('')}
   </div>`;
@@ -203,8 +207,8 @@ export function adminReports() {
   <a class="btn-link mb-2" href="#/admin" style="display:inline-block">→ الإدارة</a>
   <h1 class="h1 mb-2">التقارير</h1>
   <div class="grid grid-2 mb-2">
-    <div class="kpi"><div class="k">إيراد مكتمل</div><div class="v">${money(revenue())}</div></div>
-    <div class="kpi"><div class="k">عمولة المنصة</div><div class="v">${money(commission())}</div></div>
+    <div class="kpi"><div class="k">إيراد مكتمل (صافي)</div><div class="v" data-t="rep-revenue">${money(revenue())}</div><div class="d">الإجمالي ${money(revenueGross())} − استرجاعات ${money(refundedTotal())}</div></div>
+    <div class="kpi"><div class="k">عمولة المنصة</div><div class="v" data-t="rep-commission">${money(commission())}</div><div class="d">بدون الزيارات اللي اترجعت</div></div>
     <div class="kpi"><div class="k">متوسط قيمة الحجز</div><div class="v">${money(state.bookings.length ? revenue() / Math.max(1, state.bookings.filter(b => b.status === 'completed').length) : 0)}</div></div>
     <div class="kpi"><div class="k">نسبة الإلغاء</div><div class="v">${arDigits(Math.round(100 * state.bookings.filter(b => b.status === 'cancelled').length / Math.max(1, state.bookings.length)))}٪</div></div>
   </div>
