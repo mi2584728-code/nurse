@@ -100,7 +100,7 @@ export function plural(n, [one, two, few, many]) {
 /* عدّ عربي: ١ = الرقم + المفرد («١ تحويل»)، ٢ = المثنى لوحده («تحويلين»)، ٣+ = الرقم + الجمع */
 export function countAr(n, forms) {
   if (n === 2) return plural(n, forms);
-  const word = n === 1 ? plural(n, forms).replace(/\s+واحد$/, '') : plural(n, forms);
+  const word = n === 1 ? plural(n, forms).replace(/\s+(واحد|واحدة)$/, '') : plural(n, forms);
   return arDigits(n) + ' ' + word;
 }
 
