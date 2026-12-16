@@ -123,12 +123,25 @@ export function fmtTime(d) {
   return `${arDigits(h)}:${arDigits(String(m).padStart(2, '0'))} ${ap}`;
 }
 export function fmtDateTime(d) { return `${fmtDate(d)} · ${fmtTime(d)}`; }
+/* الوقت النسبي: دالة واحدة لكل الشاشات — ٠ النهاردة/الآن، ١ من/امبارح، ٢ مثنى، ٣–١٠ جمع، ١١+ مفرد منصوب */
+const REL_UNITS = {
+  minute: ['دقيقة', 'دقيقتين', 'دقايق', 'دقيقة'],
+  hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'],
+  day: ['يوم', 'يومين', 'أيام', 'يومًا']
+};
 export function relTime(iso) {
   const diff = (Date.now() - new Date(iso).getTime()) / 60000;
-  if (diff < 1) return 'الآن';
-  if (diff < 60) return `قبل ${arDigits(Math.round(diff))} دقيقة`;
-  if (diff < 1440) return `قبل ${arDigits(Math.round(diff / 60))} ساعة`;
-  return `قبل ${arDigits(Math.round(diff / 1440))} يوم`;
+  if (!isFinite(diff) || diff < 1) return 'الآن';
+  const say = (n, unit) => {
+    const f = REL_UNITS[unit];
+    if (n <= 1) return unit === 'day' ? 'امبارح' : 'من ' + f[0];
+    if (n === 2) return 'قبل ' + f[1];
+    if (n <= 10) return 'قبل ' + arDigits(n) + ' ' + f[2];
+    return 'قبل ' + arDigits(n) + ' ' + f[3];
+  };
+  if (diff < 60) return say(Math.round(diff), 'minute');
+  if (diff < 1440) return say(Math.round(diff / 60), 'hour');
+  return say(Math.round(diff / 1440), 'day');
 }
 export function dayKey(d) { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
 
