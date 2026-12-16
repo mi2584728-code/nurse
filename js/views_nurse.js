@@ -300,7 +300,7 @@ export function nurseDisputes() {
   <h1 class="h1 mb-2">شكاوى الزيارات</h1>
   <div class="card mb-2"><div class="row-between"><div><div class="tiny">شكاوى على زياراتك</div>
     <div class="strong" style="font-size:22px" data-t="disputes-count">${countAr(mine.length, ['شكوى', 'شكوتين', 'شكاوى', 'شكوى'])}</div></div>
-    <span class="badge ${open ? 'badge-amber' : 'badge-green'}">${open ? countAr(open, ['واحدة قيد المراجعة', 'اتنين قيد المراجعة', 'قيد المراجعة', 'قيد المراجعة']) : 'مفيش شكاوى مفتوحة'}</span></div>
+    <span class="badge ${open ? 'badge-amber' : 'badge-green'}">${open ? countAr(open, ['شكوى قيد المراجعة', 'شكوتين قيد المراجعة', 'شكاوى قيد المراجعة', 'شكوى قيد المراجعة']) : 'مفيش شكاوى مفتوحة'}</span></div>
     <p class="tiny mt-1">المراجعة والقرار عند فريق الجودة. انت بتشوف الشكوى ونتيجتها بس.</p></div>
   <div class="stack" data-t="nurse-disputes">
     ${mine.length ? mine.map(d => {
