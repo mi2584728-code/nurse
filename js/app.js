@@ -69,6 +69,7 @@ async function route() {
     else if (sub === 'pricing') { view = N.nursePricing(); nav = 'nurse-profile'; }
     else if (sub === 'coverage') { view = N.nurseCoverage(); nav = 'nurse-profile'; }
     else if (sub === 'docs') { view = N.nurseDocs(); nav = 'nurse-profile'; }
+    else if (sub === 'disputes') { view = N.nurseDisputes(); nav = 'nurse-disputes'; }
     else if (sub === 'visit') { view = N.nurseVisit(parts[2]); nav = 'nurse'; }
     else if (/^n\d+$/.test(sub)) { view = P.nurseProfile(sub); nav = 'services'; }
     else { view = N.nurseHome(); nav = 'nurse'; }
@@ -265,7 +266,7 @@ const ACT = {
       link('#/account/family', 'users', 'أفراد الأسرة'), link('#/help', 'info', 'المساعدة'),
       link('#/about', 'doc', 'عن Nurse'), link('#/nurse-join', 'briefcase', 'انضم كممرض')
     ];
-    const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bell', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/help', 'info', 'المساعدة')];
+    const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bell', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/nurse/disputes', 'badge', 'الشكاوى'), link('#/help', 'info', 'المساعدة')];
     const adminLinks = [link('#/admin', 'chart', 'نظرة عامة'), link('#/admin/approvals', 'badge', 'الموافقات'), link('#/admin/bookings', 'doc', 'الحجوزات'), link('#/admin/disputes', 'alert', 'الشكاوى'), link('#/admin/payouts', 'wallet', 'المدفوعات'), link('#/admin/catalogue', 'grid', 'الكتالوج'), link('#/admin/promos', 'sparkle', 'أكواد الخصم'), link('#/admin/areas', 'pin', 'المناطق'), link('#/admin/settings', 'settings', 'الإعدادات'), link('#/admin/reports', 'chart', 'التقارير'), link('#/admin/audit', 'history', 'سجل العمليات')];
     const links = role === 'admin' ? adminLinks : role === 'nurse' ? nurseLinks : patientLinks;
     openSheet({
