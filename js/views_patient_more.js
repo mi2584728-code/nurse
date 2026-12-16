@@ -204,6 +204,7 @@ export function notifications() {
     ${list.length ? list.map(n => {
       const inner = `<div class="row-between"><div class="row" style="gap:8px"><span class="n-dot ${esc(n.read ? 'read' : '')}"></span><div class="strong" style="font-size:13.5px">${esc(n.title)}</div></div><span class="tiny">${rel(n.at)}</span></div>
       <p class="tiny mt-1">${esc(n.body)}</p>
+      ${n.muted ? `<p class="tiny mt-1" data-t="notif-muted">${icon('bell')} القناة دي متوقفة من إعداداتك (${esc(n.channel === 'email' ? 'إيميل' : n.channel === 'push' ? 'إشعارات المتصفح' : n.channel === 'marketing' ? 'عروض' : n.channel || '')}) — الإشعار متسجل هنا بس.</p>` : ''}
       <div class="row-between mt-1">
         ${n.link ? '<span class="btn-link">افتح</span>' : '<span></span>'}
         ${n.read ? '<span class="tiny">مقروء</span>' : `<button class="btn btn-ghost btn-sm" data-act="markReadOne" data-id="${n.id}" data-t="read-${n.id}">علّم كمقروء</button>`}
