@@ -596,6 +596,25 @@ export function refundBooking(bookingId, note = '') {
   return { ok: true, amount };
 }
 
+/* فتح شكوى: على زيارة ليها سجل (مكتملة أو ملغية) بس، وشكوى واحدة مفتوحة لكل زيارة */
+export function fileDispute(bookingId, reason, text) {
+  const b = bookingById(bookingId);
+  if (!b) return { ok: false, why: 'notfound' };
+  if (b.status !== 'completed' && b.status !== 'cancelled') return { ok: false, why: 'status' };
+  state.admin.disputes = state.admin.disputes || [];
+  if (state.admin.disputes.some(d => d.bookingId === bookingId && d.status === 'open')) return { ok: false, why: 'open' };
+  const d = {
+    id: 'DS-' + (101 + state.admin.disputes.length), bookingId, reason, text: text || '',
+    at: nowISO(), status: 'open', amount: (b.price && b.price.total) || 0
+  };
+  state.admin.disputes.unshift(d);
+  b.dispute = { id: d.id, status: 'open', resolution: '' };
+  notify('وصلت شكوتك', `سجلنا شكوى على زيارة ${b.id} — هيتراجع من فريق الجودة وهنبعتلك النتيجة.`, 'dispute', '#/orders');
+  log(`شكوى جديدة ${d.id} على زيارة ${b.id}`, 'المريض');
+  save();
+  return { ok: true, id: d.id };
+}
+
 /* حل الشكوى: القرار عند الأدمن بس، والاسترجاع كامل ومرة واحدة */
 export function resolveDispute(disputeId, decision, by = 'مسؤول الجودة') {
   const d = (state.admin.disputes || []).find(x => x.id === disputeId);
