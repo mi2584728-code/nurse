@@ -49,7 +49,7 @@ async function route() {
   else if (p0 === 'report') { const M = await moreV(); view = M.report(parts[1]); nav = 'orders'; }
   else if (p0 === 'help') { const M = await moreV(); view = M.help(); nav = 'account'; }
   else if (p0 === 'about') { const A = await accV(); view = A.about(); nav = 'account'; }
-  else if (p0 === 'notifications') { const M = await moreV(); view = M.notifications(); nav = ''; }
+  else if (p0 === 'notifications') { const M = await moreV(); const sr = (S.session() || {}).role; view = M.notifications(sr === 'nurse' ? 'nurse' : sr === 'admin' ? 'admin' : 'patient'); nav = ''; }
   else if (p0 === 'account') {
     const A = await accV();
     const sub = parts[1] || '';
@@ -70,6 +70,7 @@ async function route() {
     else if (sub === 'coverage') { view = N.nurseCoverage(); nav = 'nurse-profile'; }
     else if (sub === 'docs') { view = N.nurseDocs(); nav = 'nurse-profile'; }
     else if (sub === 'disputes') { view = N.nurseDisputes(); nav = 'nurse-disputes'; }
+    else if (sub === 'settings') { const A = await accV(); view = A.notifSettings('nurse'); nav = 'nurse-settings'; }
     else if (sub === 'visit') { view = N.nurseVisit(parts[2]); nav = 'nurse'; }
     else if (/^n\d+$/.test(sub)) { view = P.nurseProfile(sub); nav = 'services'; }
     else { view = N.nurseHome(); nav = 'nurse'; }
@@ -81,7 +82,8 @@ async function route() {
       : sub === 'disputes' ? AD.adminDisputes() : sub === 'payouts' ? AD.adminPayouts()
       : sub === 'catalogue' ? AD.adminCatalogue() : sub === 'promos' ? AD.adminPromos()
       : sub === 'areas' ? AD.adminAreas() : sub === 'settings' ? AD.adminSettings()
-      : sub === 'reports' ? AD.adminReports() : sub === 'audit' ? AD.adminAudit() : AD.adminHome();
+      : sub === 'reports' ? AD.adminReports() : sub === 'audit' ? AD.adminAudit()
+      : sub === 'notifications' ? (await accV()).notifSettings('admin') : AD.adminHome();
     nav = 'admin';
   }
   else if (/^n\d+$/.test(p0)) { view = P.nurseProfile(p0); nav = 'services'; }
@@ -266,8 +268,8 @@ const ACT = {
       link('#/account/family', 'users', 'أفراد الأسرة'), link('#/help', 'info', 'المساعدة'),
       link('#/about', 'doc', 'عن Nurse'), link('#/nurse-join', 'briefcase', 'انضم كممرض')
     ];
-    const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bell', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/nurse/disputes', 'badge', 'الشكاوى'), link('#/help', 'info', 'المساعدة')];
-    const adminLinks = [link('#/admin', 'chart', 'نظرة عامة'), link('#/admin/approvals', 'badge', 'الموافقات'), link('#/admin/bookings', 'doc', 'الحجوزات'), link('#/admin/disputes', 'alert', 'الشكاوى'), link('#/admin/payouts', 'wallet', 'المدفوعات'), link('#/admin/catalogue', 'grid', 'الكتالوج'), link('#/admin/promos', 'sparkle', 'أكواد الخصم'), link('#/admin/areas', 'pin', 'المناطق'), link('#/admin/settings', 'settings', 'الإعدادات'), link('#/admin/reports', 'chart', 'التقارير'), link('#/admin/audit', 'history', 'سجل العمليات')];
+    const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bell', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/nurse/disputes', 'badge', 'الشكاوى'), link('#/nurse/settings', 'bell', 'إشعاراتي'), link('#/help', 'info', 'المساعدة')];
+    const adminLinks = [link('#/admin', 'chart', 'نظرة عامة'), link('#/admin/approvals', 'badge', 'الموافقات'), link('#/admin/bookings', 'doc', 'الحجوزات'), link('#/admin/disputes', 'alert', 'الشكاوى'), link('#/admin/payouts', 'wallet', 'المدفوعات'), link('#/admin/catalogue', 'grid', 'الكتالوج'), link('#/admin/promos', 'sparkle', 'أكواد الخصم'), link('#/admin/areas', 'pin', 'المناطق'), link('#/admin/settings', 'settings', 'الإعدادات'), link('#/admin/reports', 'chart', 'التقارير'), link('#/admin/audit', 'history', 'سجل العمليات'), link('#/admin/notifications', 'bell', 'إشعاراتي')];
     const links = role === 'admin' ? adminLinks : role === 'nurse' ? nurseLinks : patientLinks;
     openSheet({
       title: 'القائمة', testid: 'menu-sheet',
@@ -546,9 +548,11 @@ const ACT = {
     S.save(); closeSheet(); toast('تم الحفظ', 'ok'); render();
   },
   setting(el) {
-    const k = el.dataset.k; state.settings[k] = !state.settings[k]; S.save();
-    el.setAttribute('aria-checked', String(state.settings[k]));
-    toast(state.settings[k] ? 'اتفعّل' : 'اتوقف');
+    const k = el.dataset.k;
+    const st = S.settingsFor(roleOf()); /* كل دور بيعدّل إعداداته هو */
+    st[k] = !st[k]; S.save();
+    el.setAttribute('aria-checked', String(st[k]));
+    toast(st[k] ? 'اتفعّل' : 'اتوقف');
   },
   exportData() {
     download('nurse-data.json', JSON.stringify(state, null, 2));
@@ -645,7 +649,7 @@ const ACT = {
     /* الموافقة لازم توصل لحساب الممرضة نفسها — مش تتسجل عند الأدمن بس */
     if (a.name === state.nurse.name) {
       state.nurse.approved = true;
-      S.notify('تم توثيق حسابك', 'فريق الجودة قبل مستنداتك — حسابك بقى موثّق وتقدر تستقبل طلبات.', 'approval', '#/nurse/docs');
+      S.notify('تم توثيق حسابك', 'فريق الجودة قبل مستنداتك — حسابك بقى موثّق وتقدر تستقبل طلبات.', 'approval', '#/nurse/docs', 'nurse');
     }
     S.log('تم اعتماد الممرض ' + a.name); S.save(); toast('تم اعتماد الممرض', 'ok'); rerender();
   },
@@ -657,7 +661,7 @@ const ACT = {
     a.reviewedDocs = { ...a.docs };
     if (a.name === state.nurse.name) {
       state.nurse.approved = false;
-      S.notify('طلب التوثيق اترفض', 'راجع مستنداتك وابعت الطلب تاني من صفحة المستندات.', 'approval', '#/nurse/docs');
+      S.notify('طلب التوثيق اترفض', 'راجع مستنداتك وابعت الطلب تاني من صفحة المستندات.', 'approval', '#/nurse/docs', 'nurse');
     }
     S.log('تم رفض طلب ' + a.name); S.save(); toast('تم الرفض'); rerender();
   },
