@@ -110,6 +110,23 @@ function seedNurse() {
   };
 }
 
+/* زيارتين تجريبيتين للممرضة المسجّلة — موسومتين demo عشان الشاشات تبقى ليها شكل، وواضح إنهم أمثلة */
+function demoVisitsForMe() {
+  const mk = (id, code, serviceId, at, total, commission, patientName) => ({
+    id, code, serviceId, nurseId: 'me', mode: 'scheduled', at,
+    addressId: 'a2', patient: { forSelf: false, name: patientName, age: 54, gender: 'f', notes: '', allergies: 'لا' },
+    payment: 'wallet', promo: null, notes: '', prescription: null,
+    price: { base: total, areaFee: 0, nightFee: 0, urgentFee: 0, nurseAdj: 0, discount: 0, tip: 0, subtotal: total, total, isNight: false, commission, dur: 60, promoValid: false },
+    status: 'completed', createdAt: at, timeline: [{ k: 'created', at }, { k: 'accepted', at }, { k: 'completed', at }],
+    chat: [], rating: { stars: 5, tags: [], comment: '' }, tip: 0,
+    vitals: null, report: 'زيارة مكتملة — بيانات مثال.', dispute: null, demo: true
+  });
+  return [
+    mk('BK-91001', '700101', 'postop', daysAgo(21), 400, 80, 'هالة سمير'),
+    mk('BK-91002', '700102', 'cannula', daysAgo(48), 250, 50, 'أمينة فؤاد')
+  ];
+}
+
 function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString(); }
 function hoursFromNow(h) { const d = new Date(); d.setHours(d.getHours() + h); return d.toISOString(); }
 function atHour(dayOffset, hour) { const d = new Date(); d.setDate(d.getDate() + dayOffset); d.setHours(hour, 0, 0, 0); return d.toISOString(); }
@@ -249,6 +266,21 @@ state.bookings.forEach(b => {
   }
 });
 if (state.admin && !state.admin.reviewer) state.admin.reviewer = 'مسؤول الجودة';
+
+/* دفعة D: بيانات مثال واضحة — عشان شاشات الأرباح والشكاوى تبقى ليها شكل من غير أرقام مالهاش أصل */
+state.migr = state.migr || {};
+if (!state.migr.demoRows) {
+  state.migr.demoRows = true;
+  demoVisitsForMe().forEach(b => { if (!state.bookings.some(x => x.id === b.id)) state.bookings.push(b); });
+  state.admin.disputes = state.admin.disputes || [];
+  if (!state.admin.disputes.some(d => d.id === 'DS-901')) {
+    state.admin.disputes.push(
+      { id: 'DS-901', bookingId: 'BK-91001', reason: 'الممرض اتأخر', text: 'الميعاد كان ٦ والنصف ووصل ٧ وربع.', at: daysAgo(20), status: 'resolved', amount: 400, resolution: 'اتفقنا على تعويض بسيط واتسجل في المحفظة.', reviewedBy: 'مسؤول الجودة', reviewedAt: daysAgo(19), demo: true },
+      { id: 'DS-902', bookingId: 'BK-91002', reason: 'المبلغ مختلف', text: 'الفاتورة زادت عن اللي اتفقنا عليه.', at: daysAgo(6), status: 'open', amount: 250, demo: true }
+    );
+  }
+  save();
+}
 if (typeof state.wallet !== 'number') state.wallet = 250;
 if (!Array.isArray(state.walletLog)) state.walletLog = [{ id: 'wl-seed', at: new Date().toISOString(), kind: 'topup', amount: state.wallet, note: 'رصيد ترحيبي تجريبي', bookingId: '' }];
 
