@@ -277,7 +277,7 @@ export function nurseEarnings() {
   <div class="section-head"><h2>الزيارات المكتملة</h2></div>
   <div class="card mb-2" data-t="earn-ledger">
     ${visits.length ? visits.slice(0, 8).map(b => `<div class="list-row"><div class="ic">${icon('money')}</div>
-      <div class="grow"><div class="strong" style="font-size:13px">${esc(serviceOf(b.serviceId).ar)}</div><div class="tiny">${fmtDate(b.at)} · ${esc(b.patient.name)}</div></div>
+      <div class="grow"><div class="strong" style="font-size:13px">${esc(serviceOf(b.serviceId).ar)}${b.demo ? ' <span class="badge badge-gray" data-t="demo-chip">مثال</span>' : ''}</div><div class="tiny">${fmtDate(b.at)} · ${esc(b.patient.name)}</div></div>
       <div class="strong">${money(nurseNet(b))}</div></div>`).join('') : '<p class="tiny">لسه مفيش زيارات مكتملة — أول زيارة تخلّصها هتظهر هنا بصافيها.</p>'}
   </div>
   <div class="section-head"><h2>سجل شهري</h2><a class="link-more" href="#/nurse/schedule">الجدول</a></div>
@@ -308,7 +308,7 @@ export function nurseDisputes() {
       return `<div class="card" data-t="nd-${d.id}">
         <div class="row-between"><div class="strong">${esc(d.reason)}</div>
           <span class="badge ${d.status === 'open' ? 'badge-amber' : 'badge-green'}">${d.status === 'open' ? 'قيد المراجعة' : 'محلولة'}</span></div>
-        <div class="tiny mt-1">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}</div>
+        <div class="tiny mt-1">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}${d.demo ? ' · <span class="badge badge-gray">مثال</span>' : ''}</div>
         ${d.text ? `<p class="tiny mt-1">${esc(d.text)}</p>` : ''}
         ${b ? `<a class="btn btn-outline btn-sm mt-2" href="#/nurse/visit/${b.id}" data-t="nd-open-${d.id}">افتح الزيارة</a>` : ''}
         ${d.status === 'open' ? '' : `<p class="tiny mt-1 teal" data-t="nd-res-${d.id}">${esc(d.resolution || '')}</p>`}
