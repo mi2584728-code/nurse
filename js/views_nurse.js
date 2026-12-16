@@ -216,6 +216,9 @@ export function nurseVisit(id) {
          <div class="row"><button class="btn btn-outline grow" data-act="visitProgress" data-id="${b.id}" data-t="visit-progress">تحديث الحالة</button>
          <button class="btn btn-primary grow" data-act="finishVisit" data-id="${b.id}" data-t="finish-visit">إنهاء الزيارة</button></div>`}
   </div>
+  ${b.dispute ? `<div class="card mb-2" data-t="nurse-dispute"><div class="row-between"><div class="strong">شكوى على الزيارة</div>
+    <span class="badge ${b.dispute.status === 'open' ? 'badge-amber' : 'badge-green'}">${b.dispute.status === 'open' ? 'قيد المراجعة' : 'محلولة'}</span></div>
+    <p class="tiny mt-1">${b.dispute.status === 'open' ? 'المريض عمل شكوى وفريق الجودة بيراجعها — مش مطلوب منك قرار.' : esc(b.dispute.resolution || 'الشكوى اتحلت.')}</p></div>` : ''}
   ${b.chat && b.chat.length ? `<div class="card"><div class="strong mb-1">محادثة المريض</div>${b.chat.map(m => `<p class="tiny">${esc(m.text)}</p>`).join('')}</div>` : ''}`;
 }
 
