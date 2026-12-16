@@ -110,7 +110,7 @@ export function adminDisputes() {
     ${state.admin.disputes.map(d => `<div class="card" data-t="dispute-${d.id}">
       <div class="row-between"><div class="strong">${esc(d.reason)}</div><span class="badge ${d.status === 'open' ? 'badge-amber' : 'badge-green'}">${d.status === 'open' ? 'مفتوحة' : 'محلولة'}</span></div>
       <p class="tiny mt-1">${esc(d.text)}</p>
-      <div class="row-between mt-2"><span class="tiny">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}</span><span class="strong">${money(d.amount)}</span></div>
+      <div class="row-between mt-2"><span class="tiny">${esc(d.id)} · حجز ${esc(d.bookingId)} · ${fmtDate(d.at)}${d.demo ? ' · <span class="badge badge-gray" data-t="demo-chip">مثال</span>' : ''}</span><span class="strong">${money(d.amount)}</span></div>
       ${d.status === 'open' ? `<div class="row mt-2" style="gap:8px"><button class="btn btn-outline btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="reject" data-t="reject-dispute-${d.id}">رفض الشكوى</button>
         <button class="btn btn-primary btn-sm grow" data-act="resolveDispute" data-id="${d.id}" data-v="refund" data-t="resolve-${d.id}">استرجاع كامل</button></div>`
         : `<p class="tiny mt-2 teal" data-t="resolution-${d.id}">${esc(d.resolution || '')}</p>
