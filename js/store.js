@@ -301,8 +301,12 @@ export function log(what, who = 'الإدارة') {
   save();
 }
 
+/* كل إشعار ليه قناة؛ لو المستخدم قفل القناة دي الإشعار بيتسجل بعلامة «متوقف» بدل ما يختفي */
+const NOTIF_CHANNEL = { booking: 'push', track: 'push', refund: 'email', dispute: 'email', payout: 'email', approval: 'email', promo: 'marketing' };
 export function notify(title, body, kind = 'info', link = '') {
-  state.notifications.unshift({ id: uid('nt'), title, body, at: nowISO(), read: false, kind, link });
+  const channel = NOTIF_CHANNEL[kind] || null;
+  const muted = !!(channel && state.settings && state.settings[channel] === false);
+  state.notifications.unshift({ id: uid('nt'), title, body, at: nowISO(), read: false, kind, link, channel, muted });
   save();
 }
 export function unreadCount() { return state.notifications.filter(n => !n.read).length; }
