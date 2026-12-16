@@ -561,7 +561,7 @@ const ACT = {
   resetDemo() {
     confirmSheet({ title: 'إعادة الضبط', text: 'هترجع كل البيانات للحالة التجريبية الأصلية. متأكد؟', danger: true, okText: 'إعادة الضبط', onOk() { S.reset(); } });
   },
-  markRead() { S.markAllRead(); rerender(); toast('تم التعليم كمقروء', 'ok'); },
+  markRead() { S.markAllRead((S.session() || {}).role || 'patient'); rerender(); toast('تم التعليم كمقروء', 'ok'); },
   print() { window.print(); },
   shareService(el) {
     const s = S.serviceOf(el.dataset.id);
