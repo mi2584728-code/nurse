@@ -265,8 +265,8 @@ export function nurseEarnings() {
   <div class="section-head"><h2>طلبات الصرف</h2></div>
   <div class="card mb-2">
     ${n.payouts && n.payouts.length ? n.payouts.map(p => `<div class="list-row"><div class="ic">${icon('wallet')}</div>
-      <div class="grow"><div class="strong" style="font-size:13px">${esc(p.id)}</div><div class="tiny">${fmtDate(p.at)}</div></div>
-      <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : 'تحت المراجعة'}</span></div></div>`).join('') : '<p class="tiny">مفيش طلبات صرف لسه — أول ما تطلب صرف هيظهر هنا.</p>'}
+      <div class="grow"><div class="strong" style="font-size:13px">${esc(p.id)}</div><div class="tiny">${fmtDate(p.at)}${p.status === 'rejected' && p.note ? ' · ' + esc(p.note) : ''}</div></div>
+      <div style="text-align:end"><div class="strong">${money(p.amount)}</div><span class="badge ${p.status === 'paid' ? 'badge-green' : p.status === 'rejected' ? 'badge-red' : 'badge-amber'}">${p.status === 'paid' ? 'اتحول' : p.status === 'rejected' ? 'اتلغى' : 'تحت المراجعة'}</span></div></div>`).join('') : '<p class="tiny">مفيش طلبات صرف لسه — أول ما تطلب صرف هيظهر هنا.</p>'}
   </div>
   ${(n.adjustments || []).length ? `<div class="section-head"><h2>خصومات على الرصيد</h2></div>
   <div class="card mb-2" data-t="adjust-list">
