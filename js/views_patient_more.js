@@ -187,10 +187,13 @@ export function help() {
   </div>`;
 }
 
-export function notifications() {
+export function notifications(role = 'patient') {
   const q = (state.uiNotifQ || '').trim();
   const onlyUnread = state.uiNotifUnread === true;
-  const list = state.notifications.filter(n => (!onlyUnread || !n.read) && (!q || (n.title + ' ' + n.body).includes(q)));
+  const me = role || 'patient';
+  const list = state.notifications
+    .filter(n => (n.to || 'patient') === me)
+    .filter(n => (!onlyUnread || !n.read) && (!q || (n.title + ' ' + n.body).includes(q)));
   return `
   <div class="row-between mb-2"><h1 class="h1">الإشعارات</h1><button class="btn-link" data-act="markRead" data-t="mark-read">علّم الكل كمقروء</button></div>
   <div class="input-icon mb-2">${icon('search')}
