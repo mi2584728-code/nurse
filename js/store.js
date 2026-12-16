@@ -301,12 +301,27 @@ export function log(what, who = 'الإدارة') {
   save();
 }
 
-/* كل إشعار ليه قناة؛ لو المستخدم قفل القناة دي الإشعار بيتسجل بعلامة «متوقف» بدل ما يختفي */
+/* إعدادات كل دور لوحده: إعداد المستقبِل هو اللي يحكم على اللي بيوصله، مش إعداد اللي بعت */
+const DEFAULT_SETTINGS = { push: true, sms: true, whatsapp: false, email: false, marketing: false, twoFactor: true };
+export function settingsFor(role = 'patient') {
+  if (role === 'patient') {
+    if (!state.settings) state.settings = { ...DEFAULT_SETTINGS };
+    return state.settings;
+  }
+  state.settingsByRole = state.settingsByRole || {};
+  if (!state.settingsByRole[role]) { state.settingsByRole[role] = { ...DEFAULT_SETTINGS }; save(); }
+  return state.settingsByRole[role];
+}
+
+/* كل إشعار ليه قناة ومستقبِل؛ لو المستقبِل قافل القناة الإشعار بيتسجل بعلامة «متوقف» بدل ما يختفي */
 const NOTIF_CHANNEL = { booking: 'push', track: 'push', refund: 'email', dispute: 'email', payout: 'email', approval: 'email', promo: 'marketing' };
-export function notify(title, body, kind = 'info', link = '') {
+/* إشعارات بتطلب فعل من المستقبِل: ما ينفعش تتقفل من الإعدادات — تتسجل وتوصل دايمًا */
+const ALWAYS_DELIVER = new Set([]);
+export function notify(title, body, kind = 'info', link = '', toRole = 'patient') {
   const channel = NOTIF_CHANNEL[kind] || null;
-  const muted = !!(channel && state.settings && state.settings[channel] === false);
-  state.notifications.unshift({ id: uid('nt'), title, body, at: nowISO(), read: false, kind, link, channel, muted });
+  const st = settingsFor(toRole);
+  const muted = !!(channel && !ALWAYS_DELIVER.has(kind) && st[channel] === false);
+  state.notifications.unshift({ id: uid('nt'), title, body, at: nowISO(), read: false, kind, link, channel, muted, to: toRole });
   save();
 }
 export function unreadCount() { return state.notifications.filter(n => !n.read).length; }
@@ -592,7 +607,7 @@ export function refundBooking(bookingId, note = '') {
     const net = nurseNet(b);
     state.nurse.adjustments = state.nurse.adjustments || [];
     state.nurse.adjustments.unshift({ id: uid('adj'), at: nowISO(), bookingId: b.id, amount: -net, reason: 'استرجاع زيارة ' + b.id });
-    notify('خصم بسبب استرجاع زيارة', `اتخصم ${arDigits(net)} ج.م من رصيدك على زيارة ${b.id} لأن المبلغ اترجّع للمريض.`, 'refund', '#/nurse/earnings');
+    notify('خصم بسبب استرجاع زيارة', `اتخصم ${arDigits(net)} ج.م من رصيدك على زيارة ${b.id} لأن المبلغ اترجّع للمريض.`, 'refund', '#/nurse/earnings', 'nurse');
   }
   addWallet(amount, 'استرجاع زيارة ' + b.id + (note ? ' — ' + note : ''), b.id);
   notify('تم استرجاع مبلغ الزيارة', `اترجّع ${arDigits(amount)} ج.م لرصيدك على زيارة ${b.id}.`, 'refund', '#/account');
@@ -616,7 +631,7 @@ export function fileDispute(bookingId, reason, text) {
   b.dispute = { id: d.id, status: 'open', resolution: '' };
   notify('وصلت شكوتك', `سجلنا شكوى على زيارة ${b.id} — هيتراجع من فريق الجودة وهنبعتلك النتيجة.`, 'dispute', '#/orders');
   /* الممرضة لازم تعرف إن فيه شكوى على زيارة بتاعتها — من غير ما تقرر */
-  if (b.nurseId === 'me') notify('شكوى على زيارة', `المريض عمل شكوى على زيارة ${b.id}. فريق الجودة بيراجعها — مش مطلوب منك قرار.`, 'dispute', '#/nurse/visit/' + b.id);
+  if (b.nurseId === 'me') notify('شكوى على زيارة', `المريض عمل شكوى على زيارة ${b.id}. فريق الجودة بيراجعها — مش مطلوب منك قرار.`, 'dispute', '#/nurse/visit/' + b.id, 'nurse');
   log(`شكوى جديدة ${d.id} على زيارة ${b.id}`, 'المريض');
   save();
   return { ok: true, id: d.id };
@@ -656,7 +671,7 @@ export function requestPayout() {
   const po = { id: 'PO-' + (2042 + n.payouts.length), at: nowISO(), amount: bal, status: 'pending' };
   n.payouts.unshift(po);
   state.admin.payouts.unshift({ ...po, nurseId: 'me', name: n.name });
-  notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${arDigits(po.amount)} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings');
+  notify('طلب صرف اتحفظ', `طلب صرف بقيمة ${arDigits(po.amount)} ج.م تحت المراجعة.`, 'payout', '#/nurse/earnings', 'nurse');
   log(`طلب صرف جديد ${po.id} من ${n.name}`, 'الممرض');
   save(); return true;
 }
