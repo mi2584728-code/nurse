@@ -84,6 +84,27 @@ export function receipt(id) {
       ${(fee || refund) ? '' : '<p class="tiny mt-1">مفيش مبلغ مدفوع على الحجز ده، فمفيش استرجاع.</p>'}`;
     })()}
     <p class="tiny mt-3">إيصال من نسخة عرض تجريبية — مش مستند ضريبي ومفيش أي مبلغ حقيقي اتحصل.</p>
+  </div>
+  ${disputeBlock(b)}`;
+}
+
+/* الشكوى: على زيارة ليها سجل بس (مكتملة أو ملغية)، وواحدة لكل زيارة */
+function disputeBlock(b) {
+  if (b.status !== 'completed' && b.status !== 'cancelled') return '';
+  const d = (state.admin.disputes || []).find(x => x.bookingId === b.id);
+  if (d) {
+    const open = d.status === 'open';
+    return `<div class="card mt-2" data-t="dispute-box">
+      <div class="row-between"><div class="strong">${open ? 'شكوتك تحت المراجعة' : 'نتيجة الشكوى'}</div>
+        <span class="badge ${open ? 'badge-amber' : 'badge-green'}">${open ? 'قيد المراجعة' : 'محلولة'}</span></div>
+      <p class="tiny mt-1">${esc(d.reason)}${d.text ? ' — ' + esc(d.text) : ''}</p>
+      ${open ? '<p class="tiny mt-1">فريق الجودة بيراجع الشكوى وهنبعتلك النتيجة.</p>' : `<p class="tiny mt-1 teal" data-t="dispute-result">${esc(d.resolution || '')}</p>`}
+    </div>`;
+  }
+  return `<div class="card mt-2" data-t="dispute-box">
+    <div class="strong">عندك مشكلة في الزيارة دي؟</div>
+    <p class="tiny mt-1">تقدر تعمل شكوى على الزيارة، وفريق الجودة بيراجعها ويرد عليك.</p>
+    <button class="btn btn-outline btn-block mt-2" data-act="openDispute" data-id="${b.id}" data-t="open-dispute">تقديم شكوى</button>
   </div>`;
 }
 
