@@ -614,6 +614,8 @@ export function fileDispute(bookingId, reason, text) {
   state.admin.disputes.unshift(d);
   b.dispute = { id: d.id, status: 'open', resolution: '' };
   notify('وصلت شكوتك', `سجلنا شكوى على زيارة ${b.id} — هيتراجع من فريق الجودة وهنبعتلك النتيجة.`, 'dispute', '#/orders');
+  /* الممرضة لازم تعرف إن فيه شكوى على زيارة بتاعتها — من غير ما تقرر */
+  if (b.nurseId === 'me') notify('شكوى على زيارة', `المريض عمل شكوى على زيارة ${b.id}. فريق الجودة بيراجعها — مش مطلوب منك قرار.`, 'dispute', '#/nurse/visit/' + b.id);
   log(`شكوى جديدة ${d.id} على زيارة ${b.id}`, 'المريض');
   save();
   return { ok: true, id: d.id };
