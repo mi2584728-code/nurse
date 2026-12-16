@@ -291,6 +291,8 @@ if (state.nurse) {
   if (!Array.isArray(state.nurse.adjustments)) state.nurse.adjustments = [];
 }
 if (state.admin && Array.isArray(state.admin.payouts)) state.admin.payouts = state.admin.payouts.filter(p => p.id !== 'PO-2041');
+/* شكاوى النسخة القديمة المزروعة (مالهاش أصل) بتتشال وقت الترقية زي طلب الصرف الوهمي */
+if (state.admin && Array.isArray(state.admin.disputes)) state.admin.disputes = state.admin.disputes.filter(d => d.id !== 'DS-77' && d.id !== 'DS-78');
 
 /* دفعة ٢٠: حجز مدفوع من رصيد Nurse — عشان سياسة الإلغاء (٢٥٪) تبقى قابلة للتجربة بكليكين */
 state.migr = state.migr || {};
