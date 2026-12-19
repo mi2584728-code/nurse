@@ -7,12 +7,13 @@ import * as P from './views_patient.js';
 import * as LG from './views_login.js';
 import { landing } from './views_landing.js';
 
-let _N = null, _AD = null, _M = null, _A = null, _B = null;
+let _N = null, _AD = null, _M = null, _A = null, _B = null, _T = null;
 const nurseV = () => (_N || (_N = import('./views_nurse.js')));
 const adminV = () => (_AD || (_AD = import('./views_admin.js')));
 const moreV = () => (_M || (_M = import('./views_patient_more.js')));
 const accV = () => (_A || (_A = import('./views_account.js')));
 const bookV = () => (_B || (_B = import('./views_booking.js')));
+const toolsV = () => (_T || (_T = import('./views_tools.js')));
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = document.getElementById('app');
@@ -26,6 +27,11 @@ function parseHash() {
   new URLSearchParams(qs || '').forEach((v, k) => { query[k] = v; });
   const parts = path.split('/').filter(Boolean);
   return { parts, query, path };
+}
+
+/* فتح رابط مباشر بجلسة مريض تجريبية: ?demo=patient#/tools */
+if (new URLSearchParams(location.search).get('demo') === 'patient' && !S.session()) {
+  S.setSession('patient', 'demo@nurse.local');
 }
 
 async function route() {
@@ -47,6 +53,7 @@ async function route() {
   else if (p0 === 'rate') { const M = await moreV(); view = M.rate(parts[1]); nav = 'orders'; }
   else if (p0 === 'receipt') { const M = await moreV(); view = M.receipt(parts[1]); nav = 'orders'; }
   else if (p0 === 'report') { const M = await moreV(); view = M.report(parts[1]); nav = 'orders'; }
+  else if (p0 === 'tools') { const T = await toolsV(); view = T.tools(); nav = 'account'; setTimeout(() => { try { T.wireTools(); } catch (e) { } }, 0); }
   else if (p0 === 'help') { const M = await moreV(); view = M.help(); nav = 'account'; }
   else if (p0 === 'about') { const A = await accV(); view = A.about(); nav = 'account'; }
   else if (p0 === 'notifications') { const M = await moreV(); const sr = (S.session() || {}).role; view = M.notifications(sr === 'nurse' ? 'nurse' : sr === 'admin' ? 'admin' : 'patient'); nav = ''; }
@@ -266,7 +273,7 @@ const ACT = {
       link('#/notifications', 'bell', 'الإشعارات', S.unreadCount() ? S.unreadCount() + ' غير مقروء' : ''),
       link('#/account', 'user', 'حسابي'), link('#/account/addresses', 'pin', 'عناويني'),
       link('#/account/family', 'users', 'أفراد الأسرة'), link('#/help', 'info', 'المساعدة'),
-      link('#/about', 'doc', 'عن Nurse'), link('#/nurse-join', 'briefcase', 'انضم كممرض')
+      link('#/tools', 'grid', 'أدوات المريض'), link('#/about', 'doc', 'عن Nurse'), link('#/nurse-join', 'briefcase', 'انضم كممرض')
     ];
     const nurseLinks = [link('#/nurse', 'home', 'لوحتي'), link('#/nurse/requests', 'bag', 'الطلبات'), link('#/nurse/schedule', 'calendar', 'الجدول'), link('#/nurse/earnings', 'wallet', 'الأرباح'), link('#/nurse/profile', 'user', 'ملفي'), link('#/nurse/docs', 'doc', 'المستندات'), link('#/nurse/disputes', 'badge', 'الشكاوى'), link('#/nurse/settings', 'bell', 'إشعاراتي'), link('#/help', 'info', 'المساعدة')];
     const adminLinks = [link('#/admin', 'chart', 'نظرة عامة'), link('#/admin/approvals', 'badge', 'الموافقات'), link('#/admin/bookings', 'doc', 'الحجوزات'), link('#/admin/disputes', 'alert', 'الشكاوى'), link('#/admin/payouts', 'wallet', 'المدفوعات'), link('#/admin/catalogue', 'grid', 'الكتالوج'), link('#/admin/promos', 'sparkle', 'أكواد الخصم'), link('#/admin/areas', 'pin', 'المناطق'), link('#/admin/settings', 'settings', 'الإعدادات'), link('#/admin/reports', 'chart', 'التقارير'), link('#/admin/audit', 'history', 'سجل العمليات'), link('#/admin/notifications', 'bell', 'إشعاراتي')];
